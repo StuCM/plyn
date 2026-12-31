@@ -1098,11 +1098,11 @@ impl RecommendedScreen {
                 if self.live {
                     let dt = tick.dt();
                     let focused = cx.focus.current;
-                    let colours = self.focused_item(focused, cx).filter(|item| item.has_blur).map(|item| item.blur)
+                    let colours = super::kids::ground().or_else(|| self.focused_item(focused, cx).filter(|item| item.has_blur).map(|item| item.blur))
                         .or_else(|| (!self.ground_seeded).then(|| H::section_hubs(cx).shelves().first()
                             .and_then(|shelf| shelf.items.first()).filter(|item| item.has_blur).map(|item| item.blur)).flatten());
                     self.ground_seeded |= colours.is_some();
-                    self.ground.key(colours, plx_ui::widgets::PageGround::CARD_W, dt);
+                    self.ground.key(colours, super::kids::ground_weights(), dt);
                     self.header(cx).step(self.entry, focused, &mut self.header_capsules, &mut self.header_pop, dt);
                     // A row at exact rest is a fixed point of its tick, so a page of hundreds of
                     // them costs a lookup each, not a spring step.
@@ -1418,6 +1418,7 @@ impl RecommendedScreen {
         let mut h = std::collections::hash_map::DefaultHasher::new();
         (std::ptr::from_ref(plx_os::i18n::current()) as usize).hash(&mut h);
         Self::library_title(cx).hash(&mut h);
+        plx_data::kids::asking().map(|tab| tab as u32).hash(&mut h);
         self.kind.canon().hash(&mut h);
         h.finish()
     }
@@ -1431,6 +1432,11 @@ impl RecommendedScreen {
     pub(super) fn draw_title<H: LibraryLike>(&self, f: &DrawFrame<'_, '_, H>) {
         self.header(f.cx).draw(f.painter.alpha(f.page_alpha), self.scroll.pos, &self.header_capsules,
             self.header_pop.scale_with(0, f.press), None);
+    }
+
+    /// Reflex: a line at the right end of the title row, moving with it (the Kids page's greeting).
+    pub(super) fn draw_beside_title<H: LibraryLike>(&self, f: &DrawFrame<'_, '_, H>, text: &std::ffi::CStr, ink: [f32; 4]) {
+        f.painter.alpha(f.page_alpha).text(text.as_ptr(), SCR_W - MARGIN_X, CONTENT_TOP - self.scroll.pos, 44, ink, 2, 1);
     }
 
     fn library_title<'a, H: LibraryLike>(cx: &Cx<'a, H>) -> &'a str {
@@ -1682,6 +1688,9 @@ fn shelf_label_with_policy(shelf: &plx_data::browse::section_hubs::Shelf, col: u
 #[cfg(test)]
 #[path = "recommended_tests.rs"]
 pub(super) mod recommended_tests;
+#[cfg(test)]
+#[path = "kids_tests.rs"]
+pub(crate) mod kids_tests;
 #[cfg(test)]
 #[path = "shelf_action_tests.rs"]
 mod shelf_action_tests;

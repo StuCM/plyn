@@ -7319,6 +7319,8 @@ pub const TAB_KEY_ROOM: u32 = crate::dispatch::STRIP_BASE + 7;
 pub const TAB_KEY_VIDEOS: u32 = crate::dispatch::STRIP_BASE + 8;
 /// Reflex's Discover pill, `+16`: this fork's keys start clear of the ones upstream allocates forward.
 pub const TAB_KEY_DISCOVER: u32 = crate::dispatch::STRIP_BASE + 16;
+/// Reflex's Kids pill.
+pub const TAB_KEY_KIDS: u32 = crate::dispatch::STRIP_BASE + 17;
 /// Every strip control key — destinations, the profile chip and the Watch Party room button —
 /// checked pairwise distinct at compile time so two controls can never land on one key.
 pub const TAB_KEYS: &[u32] = &[
@@ -7332,6 +7334,7 @@ pub const TAB_KEYS: &[u32] = &[
     TAB_KEY_CHIP,
     TAB_KEY_ROOM,
     TAB_KEY_DISCOVER,
+    TAB_KEY_KIDS,
 ];
 const _: () = {
     let mut i = 0;

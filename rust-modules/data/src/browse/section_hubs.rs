@@ -208,6 +208,11 @@ impl HubsSnapshot {
         Self::empty()
     }
 
+    /// Reflex: rows made elsewhere, for the page that draws a library's (`crate::kids`).
+    pub(crate) fn of(rows: Vec<Shelf>, id: HubsId, revision: u64) -> Self {
+        Self { data: Some(Arc::new(rows)), id: Some(id), publication: Publication::Committed, revision: Some(revision) }
+    }
+
     pub fn view(&self) -> HubsView<'_> {
         HubsView {
             shelves: self.data.as_deref().map(Vec::as_slice).unwrap_or(&[]),

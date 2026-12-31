@@ -1224,7 +1224,7 @@ fn library_command(app: &mut ScreenCommandApp<'_, '_>, source: MachineId,
         library_publish_shelves(app.pages, app.bridge, entry, target, hidden_page, at_head);
         return AppCommandOutcome::Completed;
     }
-    if !holds_input(app.pages, entry) || !app.route().is_library_family() {
+    if !holds_input(app.pages, entry) || !(app.route().is_library_family() || app.route() == AppArg::Kids) {
         return AppCommandOutcome::Refused;
     }
     if let Some(ret) = library_navigation(app.pages, app.bridge, &request, ret) {

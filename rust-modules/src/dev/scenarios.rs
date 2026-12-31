@@ -1309,6 +1309,9 @@ fn grid_library_search_heroidx_arm(app: &mut App, _fr: &mut Frame) {
             crate::app::bridge::nav_select_tab(&mut app.pages, AppArg::Watchlist);
         }
         // `/tmp/plxnative-discover-page` — boot straight onto Reflex's Discover page.
+        if plx_base::devtrig::flag("kids-page") {
+            crate::app::bridge::nav_select_tab(&mut app.pages, AppArg::Kids);
+        }
         if plx_base::devtrig::flag("discover-page") {
             crate::app::bridge::nav_select_tab(&mut app.pages, AppArg::Discover);
         }

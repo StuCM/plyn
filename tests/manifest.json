@@ -1166,6 +1166,20 @@
       "comment": "Reflex's Discover page settled: a still page must stop presenting. watchlist-idle's twin; NOT YET MEASURED on the television."
     },
     {
+      "name": "kids-idle",
+      "tier": "ui",
+      "route": "kids",
+      "loop_floor": 30,
+      "fps_ceiling": 5,
+      "run_secs": 22,
+      "warmup_s": 8,
+      "triggers": {
+        "plxnative-kids-page": true
+      },
+      "mock": {},
+      "comment": "Reflex's Kids page settled: a still page must stop presenting. watchlist-idle's twin; NOT YET MEASURED on the television."
+    },
+    {
       "name": "catalog-idle",
       "tier": "ui",
       "route": "catalog",

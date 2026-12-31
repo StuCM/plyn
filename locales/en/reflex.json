@@ -38,5 +38,35 @@
     "value": "Recently added",
     "description": "Reflex: a Home row, the newest titles on every server.",
     "translate": false
+  },
+  "reflex.tab.kids": {
+    "value": "Kids",
+    "description": "Reflex: the Kids tab on the top bar.",
+    "translate": false
+  },
+  "reflex.kids.watch": {
+    "value": "Watch",
+    "description": "Reflex: the Kids page, the tab over what to watch now.",
+    "translate": false
+  },
+  "reflex.kids.hello": {
+    "value": "Hello!",
+    "description": "Reflex: the Kids page, its greeting.",
+    "translate": false
+  },
+  "reflex.kids.continue": {
+    "value": "Keep watching",
+    "description": "Reflex: a Kids row, what is in progress.",
+    "translate": false
+  },
+  "reflex.kids.films": {
+    "value": "New films",
+    "description": "Reflex: a Kids row, the newest films.",
+    "translate": false
+  },
+  "reflex.kids.shows": {
+    "value": "New shows",
+    "description": "Reflex: a Kids row, the newest shows.",
+    "translate": false
   }
 }

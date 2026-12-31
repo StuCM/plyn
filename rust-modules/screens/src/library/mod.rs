@@ -4,6 +4,10 @@ mod bookmark;
 mod layout;
 mod recommended;
 mod tabs;
+mod kids; // Reflex: the Kids page
+pub use kids::KidsScreen;
+#[cfg(test)]
+pub(crate) use recommended::kids_tests::kids_conforms;
 pub use recommended::RecommendedScreen;
 mod lookahead;
 mod parts;

@@ -15,6 +15,7 @@ pub(crate) enum Pill {
     Section(SecKind),
     LiveTv,
     Discover,
+    Kids,
     Watchlist,
     Search,
 }
@@ -27,6 +28,7 @@ impl Pill {
             Pill::Section(kind) => HomeTab::of_kind(kind),
             Pill::LiveTv => HomeTab::LiveTv,
             Pill::Discover => HomeTab::Discover,
+            Pill::Kids => HomeTab::Kids,
             Pill::Watchlist => HomeTab::Watchlist,
             Pill::Search => HomeTab::Search,
         }
@@ -39,6 +41,7 @@ impl Pill {
             HomeTab::Home => Pill::Home,
             HomeTab::LiveTv => Pill::LiveTv,
             HomeTab::Discover => Pill::Discover,
+            HomeTab::Kids => Pill::Kids,
             HomeTab::Watchlist => Pill::Watchlist,
             HomeTab::Search => Pill::Search,
             other => Pill::Section(other.section().expect("type tab names a section kind")),
@@ -58,7 +61,7 @@ fn strip_keys(directory: DirectoryView<'_>, live_tv: bool) -> Vec<u32> {
     }));
     if plx_appkit::own_layout::on() {
         keys.retain(|key| *key != widgets::TAB_KEY_VIDEOS);
-        keys.extend([widgets::TAB_KEY_DISCOVER, widgets::TAB_KEY_SEARCH]);
+        keys.extend([widgets::TAB_KEY_KIDS, widgets::TAB_KEY_DISCOVER, widgets::TAB_KEY_SEARCH]);
         return keys;
     }
     if live_tv { keys.push(widgets::TAB_KEY_LIVETV); }
@@ -80,6 +83,7 @@ fn pill_in(i: usize, keys: &[u32]) -> Pill {
         Some(widgets::TAB_KEY_VIDEOS) => Pill::Section(SecKind::Video),
         Some(widgets::TAB_KEY_LIVETV) => Pill::LiveTv,
         Some(widgets::TAB_KEY_DISCOVER) => Pill::Discover,
+        Some(widgets::TAB_KEY_KIDS) => Pill::Kids,
         Some(widgets::TAB_KEY_WATCHLIST) => Pill::Watchlist,
         Some(widgets::TAB_KEY_SEARCH) => Pill::Search,
         _ => Pill::Home,
@@ -98,6 +102,7 @@ fn pill_index(pill: Pill, keys: &[u32]) -> Option<usize> {
         Pill::Section(SecKind::Video) => widgets::TAB_KEY_VIDEOS,
         Pill::LiveTv => widgets::TAB_KEY_LIVETV,
         Pill::Discover => widgets::TAB_KEY_DISCOVER,
+        Pill::Kids => widgets::TAB_KEY_KIDS,
         Pill::Watchlist => widgets::TAB_KEY_WATCHLIST,
         Pill::Search => widgets::TAB_KEY_SEARCH,
     };
@@ -199,6 +204,7 @@ impl ChromeSnapshot {
                 widgets::TAB_KEY_VIDEOS => TabFace::Label(plx_os::i18n::msg::browse_kind_videos().into()),
                 widgets::TAB_KEY_LIVETV => TabFace::Label(plx_os::i18n::msg::browse_chrome_live_tv().into()),
                 widgets::TAB_KEY_DISCOVER => TabFace::Label(plx_os::i18n::msg::reflex_tab_discover().into()),
+                widgets::TAB_KEY_KIDS => TabFace::Label(plx_os::i18n::msg::reflex_tab_kids().into()),
                 widgets::TAB_KEY_WATCHLIST => TabFace::Icon(Icon::Bookmark),
                 _ => TabFace::Icon(Icon::Search),
             }).collect();

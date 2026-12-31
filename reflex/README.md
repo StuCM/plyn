@@ -25,6 +25,7 @@ Please do not report Reflex's bugs to Płyń.
 | Shorter top bar (no Videos, Live TV or Watchlist); a library's three pages as tabs, opening on *For you* | `rust-modules/appkit/src/own_layout.rs`, `screens/src/library/tabs.rs`, hooks in `screens/src/library/` (`header.rs`, `toolbar.rs`, `mod.rs`, `recommended.rs`), `src/app/chrome.rs`, `content.rs`, `bridge.rs`; tests in `src/app/own_tabs_tests.rs` |
 | A film or show on two servers is one entry in Continue Watching and Search; removing it from Continue Watching removes every copy | `rust-modules/data/src/one_title.rs`, hooks in `data/src/stores/deck_group.rs`, `data/src/search.rs`, `data/src/viewstate.rs` |
 | Home's own rows: *Continue watching* (films), *Your next episodes*, one *Recently added* | `rust-modules/data/src/pms/own_rows.rs`, hooks in `data/src/pms.rs` (`HubsView`, `commit`), `screens/src/home/mod.rs`, `screens/src/registry.rs` (`is_deck`), `src/app/content.rs` |
+| Kids tab: films and shows rated for children from every favourite library, by upstream's *Recommended* page | `rust-modules/data/src/kids.rs` (ratings, reads), `screens/src/library/kids.rs` (page), `src/app/kids.rs` (starts the reads), hooks in `screens/src/library/recommended.rs`, `tabs.rs`, `screens/src/registry.rs`, `src/app/bridge.rs`, `chrome.rs`, `content.rs` |
 | Discover tab (empty for now) | `rust-modules/screens/src/discover/` |
 
 ## Building

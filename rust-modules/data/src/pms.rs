@@ -1002,6 +1002,12 @@ impl<'a> HubsView<'a> {
         HubsViewKey { catalog: self.catalog_gen, extra: self.extra_revision }
     }
 
+    /// Reflex: the merged Continue Watching deck's cards, films and episodes alike.
+    pub fn deck(self) -> impl Iterator<Item = &'a PmsMovie> {
+        let row = self.data.hubs.iter().find(|hub| hub.hub_id == DECK_ID);
+        row.and_then(|hub| self.data.items.get(hub.start..hub.start + hub.len)).unwrap_or_default().iter().map(|m| &**m)
+    }
+
     /// Number of shelves owned by `HubsStore` itself, excluding any borrowed `with_shelf`.
     pub fn catalog_hub_count(self) -> usize { self.data.hubs.len() }
 
