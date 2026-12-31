@@ -29,6 +29,8 @@ pub enum PosterKind {
 /// A page of the surface's own stack (§6.2: root → Privacy | Legal | Favourites → Document).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum SettingsPage {
+    /// Reflex: the names the Kids page greets, and each name's own page.
+    Kids(u8),
     /// The Settings root (`ui::settings`'s table).
     Root,
     /// Install-wide language choice, applied next launch.
@@ -153,6 +155,7 @@ impl SettingsPage {
             | SettingsPage::Legal
             | SettingsPage::About
             | SettingsPage::Document(_)
+            | SettingsPage::Kids(_)
             | SettingsPage::Preview(_)
             | SettingsPage::Picker(_)
             | SettingsPage::Diagnostics
@@ -214,6 +217,7 @@ impl ScreenArg for SettingsPage {
             SettingsPage::Favourites => 101,
             SettingsPage::LibraryFavourites => 116,
             SettingsPage::Privacy => 102,
+            SettingsPage::Kids(_) => 200,
             SettingsPage::Legal => 103,
             SettingsPage::About => 104,
             SettingsPage::Document(_) => 105,
@@ -281,6 +285,7 @@ impl LogicalState for SettingsPage {
             | SettingsPage::About => 0,
             SettingsPage::Document(i) | SettingsPage::Preview(i) | SettingsPage::ConsentStage(i) => *i,
             SettingsPage::Picker(kind) => *kind as u8,
+            SettingsPage::Kids(page) => *page,
             SettingsPage::UnderPostersDetails(kind) => *kind as u8,
             SettingsPage::HudDetail(..) | SettingsPage::HudAbout(..) | SettingsPage::HudPreview(..) => unreachable!("written above"),
         });
@@ -298,6 +303,7 @@ impl LogicalState for SettingsPage {
             SettingsPage::Favourites => "favourites",
             SettingsPage::LibraryFavourites => "library-favourites",
             SettingsPage::Privacy => "privacy",
+            SettingsPage::Kids(_) => "kids",
             SettingsPage::Legal => "legal",
             SettingsPage::About => "about",
             SettingsPage::Document(_) => "document",
@@ -499,6 +505,7 @@ mod tests {
             SettingsPage::Legal,
             SettingsPage::About,
             SettingsPage::Document(0),
+            SettingsPage::Kids(0),
             SettingsPage::Preview(0),
             SettingsPage::ConsentStage(0),
             SettingsPage::Picker(PickerKind::Quality),

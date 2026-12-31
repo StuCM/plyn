@@ -197,5 +197,97 @@
     "value": "Back to stay in Kids",
     "description": "Reflex: the Kids PIN panel, how to close it.",
     "translate": false
+  },
+  "reflex.kids.hello_one": {
+    "value": "Hello {name}!",
+    "args": {
+      "name": "str"
+    },
+    "description": "Reflex: the Kids page, its greeting for one child.",
+    "translate": false
+  },
+  "reflex.kids.hello_all": {
+    "value": "Hello {names} and {last}!",
+    "args": {
+      "names": "str",
+      "last": "str"
+    },
+    "description": "Reflex: the Kids page, its greeting for several children; names are joined with commas.",
+    "translate": false
+  },
+  "reflex.kids.hello_more": {
+    "value": "Hello {names} and {count} more!",
+    "args": {
+      "names": "str",
+      "count": "i64"
+    },
+    "description": "Reflex: the Kids page, its greeting when not every name fits.",
+    "translate": false
+  },
+  "reflex.names.section": {
+    "value": "Kids",
+    "description": "Reflex: Settings, the heading over the row that opens the children's names.",
+    "translate": false
+  },
+  "reflex.names.row": {
+    "value": "Children's names",
+    "description": "Reflex: Settings, the row that opens the children's names, and the page's title.",
+    "translate": false
+  },
+  "reflex.names.none": {
+    "value": "None",
+    "description": "Reflex: Settings, no children's names saved.",
+    "translate": false
+  },
+  "reflex.names.count": {
+    "value": {
+      "one": "{count} name",
+      "other": "{count} names"
+    },
+    "args": {
+      "count": "i64"
+    },
+    "description": "Reflex: Settings, how many children's names are saved.",
+    "translate": false
+  },
+  "reflex.names.about": {
+    "value": "The Kids page says hello to everyone here. The names stay on this TV.",
+    "description": "Reflex: Settings, what the children's names are for.",
+    "translate": false
+  },
+  "reflex.names.open": {
+    "value": "Press OK to change or remove this name.",
+    "description": "Reflex: Settings, what OK does on a child's name.",
+    "translate": false
+  },
+  "reflex.names.add": {
+    "value": "Add a name",
+    "description": "Reflex: Settings, the row that takes a child's name.",
+    "translate": false
+  },
+  "reflex.names.change": {
+    "value": "Change this name",
+    "description": "Reflex: Settings, the row that changes a child's name.",
+    "translate": false
+  },
+  "reflex.names.remove": {
+    "value": "Remove this name",
+    "description": "Reflex: Settings, the row that removes a child's name.",
+    "translate": false
+  },
+  "reflex.names.hint": {
+    "value": "Up to 20 letters",
+    "description": "Reflex: Settings, under a row that takes a child's name.",
+    "translate": false
+  },
+  "reflex.names.taken": {
+    "value": "That name is already on the list.",
+    "description": "Reflex: Settings, a child's name typed twice.",
+    "translate": false
+  },
+  "reflex.names.full": {
+    "value": "Six names is the most. Remove one to add another.",
+    "description": "Reflex: Settings, no room for another child's name.",
+    "translate": false
   }
 }

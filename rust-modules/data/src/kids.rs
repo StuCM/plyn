@@ -5,6 +5,7 @@
 //! The page itself is upstream's Recommended page (`screens::library::kids`) reading these rows in
 //! place of a library's own, so they are published as that page's own type.
 pub mod lock;
+pub mod names;
 
 use crate::browse::section_hubs::{HubsId, HubsSnapshot, Shelf};
 use crate::pms::{HubsView, PmsMovie, MAX_SHELF_ITEMS};

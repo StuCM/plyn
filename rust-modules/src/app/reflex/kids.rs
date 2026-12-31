@@ -1,7 +1,7 @@
 //! **Reflex: the Kids page's reads, started.** Once a frame: which tab is on screen, the libraries to
 //! ask, and the one read `plx_data::kids` says is due, run on a worker.
 use super::super::{AppHost, Bridge};
-use plx_data::kids::lock;
+use plx_data::kids::{lock, names};
 use plx_machine::machine::MachineId;
 use plx_machine::present::{PresentEvent, Provenance, Scope};
 use plx_plex::plex::KeyedClients;
@@ -16,6 +16,31 @@ fn lock_file() -> std::path::PathBuf {
 /// Boot: the PIN, if a grown-up set one, and whether a child was on the page when the app ended.
 pub(in crate::app) fn load_lock() {
     lock::load(std::fs::read(lock_file()).ok().as_deref());
+}
+
+fn names_file() -> std::path::PathBuf {
+    plx_base::paths::persistent_state_root().join("reflex-kids-names.json")
+}
+
+/// Boot: the children's names. A session that is recorded, or plays a recording, has none.
+pub(in crate::app) fn load_names(controlled: bool) {
+    if controlled { return names::withhold(); }
+    names::load(std::fs::read(names_file()).ok().as_deref());
+}
+
+/// Everything on this television is being deleted: the names go with it.
+pub(in crate::app) fn forget_names() -> [std::path::PathBuf; 1] {
+    names::load(None);
+    [names_file()]
+}
+
+fn save(file: std::path::PathBuf, bytes: Vec<u8>, failed: &'static str) {
+    let _ = plx_base::storage_worker::submit_retained(move || {
+        if plx_base::paths::ensure_persistent_state_root().is_err()
+            || plx_plex::plex::session::write_atomic(&file, &bytes).is_err() {
+            plx_base::eventlog::log(failed);
+        }
+    });
 }
 
 /// May a child kept on the Kids page not open this from a title's page? A person, a collection or a
@@ -34,14 +59,10 @@ fn keep_in(d: &mut Dispatcher<AppHost>) {
     if lock::holds() && signed_in && !here && !d.has_parked_nav(|_| true) {
         super::super::nav_select_tab(d, AppArg::Reflex(OwnTab::Kids));
     }
-    if let Some(bytes) = lock::unsaved() {
-        let _ = plx_base::storage_worker::submit_retained(move || {
-            if plx_base::paths::ensure_persistent_state_root().is_err()
-                || plx_plex::plex::session::write_atomic(&lock_file(), &bytes).is_err() {
-                plx_base::eventlog::log("kids: the PIN could not be saved");
-            }
-        });
-    }
+    // Settings is a grown-up's: whatever opened it over a child kept in, it closes again.
+    if lock::holds() && super::super::surface_up(d, super::super::is_settings) { super::super::dismiss_surfaces(d); }
+    if let Some(bytes) = lock::unsaved() { save(lock_file(), bytes, "kids: the PIN could not be saved"); }
+    if let Some(bytes) = names::unsaved() { save(names_file(), bytes, "kids: the names could not be saved"); }
 }
 
 impl Bridge<'_> {

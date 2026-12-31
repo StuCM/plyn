@@ -4353,6 +4353,7 @@ mod a11y_coverage_tests {
                 SettingsPage::SubtitleStyle => Covered("Settings::SubtitleStyle", crate::preferences::subtitle_style_conforms),
                 SettingsPage::WatchParty => Covered("Settings::WatchParty", || surface(SettingsPage::WatchParty)),
                 SettingsPage::WatchPartyJoin => Covered("Settings::WatchPartyJoin", || surface(SettingsPage::WatchPartyJoin)),
+                SettingsPage::Kids(_) => Covered("Settings::Kids", || surface(SettingsPage::Kids(0))),
             },
             AppArg::FirstRunConsent(_) => Covered("FirstRunConsent", crate::settings::root_navigation_tests::first_run_consent_conforms),
             AppArg::Extension(_) => Coverage::Pending("Extension", "external ProductExtension screen mounted outside public plyn-tv/plyn"),

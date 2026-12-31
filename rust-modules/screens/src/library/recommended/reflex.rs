@@ -15,6 +15,9 @@ pub(super) fn header(measure: &dyn plx_machine::machine::Measure) -> HeaderRow {
 }
 
 impl RecommendedScreen {
+    /// The size of [`Self::draw_beside_title`]'s line.
+    pub(in crate::library) const BESIDE_TITLE: i32 = 44;
+
     /// A press on `elem`, if it is a tab: another tab asks for its page, this page's own does nothing.
     pub(super) fn reflex_tab<H: LibraryLike>(&self, elem: u32, fx: &mut Effects<'_, H>) -> bool {
         let Some(listing) = tabs::listing_of(elem) else { return false };
@@ -27,6 +30,6 @@ impl RecommendedScreen {
 
     /// A line at the right end of the title row, moving with it (the Kids page's greeting).
     pub(in crate::library) fn draw_beside_title<H: LibraryLike>(&self, f: &DrawFrame<'_, '_, H>, text: &std::ffi::CStr, ink: [f32; 4]) {
-        f.painter.alpha(f.page_alpha).text(text.as_ptr(), SCR_W - MARGIN_X, CONTENT_TOP - self.scroll.pos, 44, ink, 2, 1);
+        f.painter.alpha(f.page_alpha).text(text.as_ptr(), SCR_W - MARGIN_X, CONTENT_TOP - self.scroll.pos, Self::BESIDE_TITLE, ink, 2, 1);
     }
 }

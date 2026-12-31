@@ -1341,6 +1341,7 @@ pub(crate) fn settings_boot_page(target: &str) -> Option<plx_screens::family::Se
         "home" => SettingsPage::Favourites,
         "privacy" => SettingsPage::Privacy,
         "legal" => SettingsPage::Legal,
+        "kids" => SettingsPage::Kids(0),
         "language" => SettingsPage::Language,
         "contribute" => SettingsPage::Contribute,
         "playback" => SettingsPage::Playback,

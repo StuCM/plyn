@@ -1565,6 +1565,7 @@ pub(crate) fn enc_token(tok: &str) -> Value {
 }
 
 pub(crate) fn enc_text(text: &str, panel: bool, at: plx_machine::machine::Tick, source: plx_machine::machine::Source) -> Value {
+    let text = &*plx_data::kids::names::recordable(text); // Reflex
     use plx_machine::machine::Source;
     let source = match source { Source::Sdl => 0, Source::RemoteFifo => 1, Source::Script => 2, Source::Replay => 3 };
     json!({"kind":"text", "text":text, "panel":panel, "ms":at.ms, "dt_us":at.dt_us, "source":source})

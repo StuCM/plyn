@@ -166,6 +166,9 @@ mod tests;
 #[path = "reflex_home_tests.rs"]
 mod home_tests;
 #[cfg(test)]
+#[path = "reflex_kids_names_tests.rs"]
+mod names_tests;
+#[cfg(test)]
 #[path = "reflex_servers_tests.rs"]
 mod servers_tests;
 #[cfg(test)]

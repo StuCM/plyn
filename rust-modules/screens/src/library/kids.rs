@@ -6,6 +6,7 @@
 //! to the host find these rows. What the page tells a library's store is dropped on the way out: the
 //! rows are not that library's.
 use super::*;
+mod greeting;
 mod pin;
 
 use pin::{Pad, Then};
@@ -17,6 +18,8 @@ use plx_ui::page_header::{item, HeaderItem};
 /// The sunny ground: night blue with the sun at the top right and the sea at the bottom left.
 const SUNNY: [[f32; 3]; 4] = [[0.16, 0.12, 0.38], [0.80, 0.42, 0.30], [0.16, 0.46, 0.58], [0.22, 0.14, 0.40]];
 const SUN: [f32; 4] = [1.0, 0.839, 0.42, 1.0];
+/// The room for the greeting, to the right of the tabs.
+const HELLO_W: f32 = 1200.0;
 
 /// The page's ground, `None` on any other page.
 pub(super) fn ground() -> Option<[[f32; 3]; 4]> {
@@ -220,7 +223,8 @@ impl<H: LibraryLike> Screen<H> for KidsScreen {
     fn draw(&mut self, f: &mut DrawFrame<'_, '_, H>) {
         let _asking = Asking::on(self.tab);
         Screen::<H>::draw(&mut self.page, f);
-        self.page.draw_beside_title(f, msg::reflex_kids_hello_c(), SUN);
+        let hello = greeting::greeting(&plx_data::kids::names::list(), |way| f.cx.measure.width_str(way, RecommendedScreen::BESIDE_TITLE, true) <= HELLO_W);
+        self.page.draw_beside_title(f, &hello, SUN);
         if let Some(pad) = &self.pad { pad.draw(f.painter.alpha(f.page_alpha)); }
     }
     fn render(&self) -> RenderStrategy { RenderStrategy::Page }

@@ -497,6 +497,7 @@ fn mount_page(
         SettingsPage::Playback => Box::new(super::preferences::PreferencesPage::new(entry, super::preferences::Kind::Playback, &cx.views.inputs)),
         SettingsPage::AudioSubtitles => Box::new(super::preferences::PreferencesPage::new(entry, super::preferences::Kind::AudioSubtitles, &cx.views.inputs)),
         SettingsPage::Legal => Box::new(super::legal::LegalIndex::new(entry)),
+        SettingsPage::Kids(page) => Box::new(kids::KidsNamesPage::new(entry, page)),
         SettingsPage::About => Box::new(super::legal::DocumentPage::about(entry)),
         SettingsPage::Document(i) => Box::new(super::legal::DocumentPage::legal(entry, i)),
         SettingsPage::Privacy => Box::new(super::consent::ConsentPage::settings(entry, cx, fx)),
@@ -1087,6 +1088,7 @@ struct ServerMachineId(String);
 /// so reordering the form moves no key; every key stays below `registry::BAND`.
 #[derive(Clone, PartialEq, Eq, Debug)]
 enum RootId {
+    Kids,
     Favourites,
     LibraryOrder,
     UnderPosters,
@@ -1123,6 +1125,7 @@ impl FormId for RootId {
             RootId::DetailAutoplay => 6,
             RootId::Privacy => 7,
             RootId::Legal => 8,
+            RootId::Kids => 200,
             RootId::About => 9,
             RootId::Resolution => 10,
             RootId::UnderPosters => 11,
@@ -1141,6 +1144,7 @@ impl FormId for RootId {
             RootId::LibraryOrder => "library_order",
             RootId::Playback => "playback",
             RootId::AudioSubtitles => "audio_subtitles",
+            RootId::Kids => "kids",
             RootId::Language => "language",
             RootId::AutoSignIn => "auto_sign_in",
             RootId::DetailAutoplay => "detail_autoplay",
@@ -1334,6 +1338,7 @@ fn sentence_for_row(id: Option<&RootId>, ext: Option<&crate::registry::Extension
         Some(RootId::LibraryOrder) => Cow::Borrowed(msg::library_order_row_detail()),
         Some(RootId::UnderPosters) => Cow::Borrowed(msg::under_posters_detail()),
         Some(RootId::Playback) => Cow::Borrowed(msg::settings_playback_detail()),
+        Some(RootId::Kids) => Cow::Borrowed(msg::reflex_names_about()),
         Some(RootId::AudioSubtitles) => Cow::Borrowed(msg::settings_audio_detail()),
         Some(RootId::Language) => Cow::Borrowed(msg::settings_language_detail()),
         Some(RootId::AutoSignIn) => Cow::Borrowed(msg::settings_auto_sign_in_detail()),
@@ -1514,6 +1519,7 @@ fn root_form_with_extension(inputs: &RootInputs, extension_row: Option<&crate::r
     Form::new()
         .section(libraries)
         .section(playback)
+        .section(kids::section(signed_in))
         .section(system)
         .section(plaintext)
         .section(support)
@@ -1982,6 +1988,8 @@ mod under_posters;
 mod library_order;
 #[path = "settings_diagnostics.rs"]
 mod diagnostics;
+#[path = "settings_kids.rs"]
+mod kids; // Reflex
 #[cfg(test)]
 #[path = "settings_v2_tests.rs"]
 mod v2_tests;
