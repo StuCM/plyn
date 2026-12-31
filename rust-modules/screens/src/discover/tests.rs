@@ -1,6 +1,6 @@
 use super::*;
 use plx_machine::machine::{
-    Chrome, FocusRead, Host, InputOwner, InstanceId, MachineId, PressRead, ScreenId, Source, Stamped, Tick,
+    Chrome, FocusKey, FocusRead, Host, InputOwner, InstanceId, MachineId, PressRead, ScreenId, Source, Stamped, Tick,
 };
 use plx_ui::fixture::FixtureMeasure;
 use plx_ui::screen::ScreenArg;
@@ -107,4 +107,41 @@ fn back_selects_home() {
     });
     let (_, out) = step(Some(OwnTab::Discover.key()), &back);
     assert!(home_requests(&out) == [&HomeReq::Tab(HomeTab::Home)]);
+}
+
+/// What the page says for a report: its rows as (title, detail, value), its text, and what stands in for no rows.
+fn told(report: Report) -> (Vec<(String, String, String)>, String, &'static str) {
+    let _guard = plx_base::testlock::serial();
+    plx_data::plex_lists::show_for_test(Vec::new(), report);
+    let mut screen = DiscoverScreen::new(ENTRY);
+    let (mut out, mut present) = (Vec::new(), plx_machine::present::Present::new());
+    let mut fx = Effects::new(&mut out, MachineId::Instance(InstanceId(9)), &mut present);
+    Machine::<TestHost>::step(&mut screen, &ScreenEvent::Enter(plx_ui::screen::Enter::Restored), &cx(None), &mut fx);
+    plx_data::plex_lists::show_for_test(Vec::new(), Report::default());
+    let rows = screen.form.table.sections.iter().flat_map(|s| &s.rows)
+        .map(|r| (r.label.clone(), r.detail.clone(), r.value.clone().unwrap_or_default())).collect();
+    (rows, screen.about, screen.empty)
+}
+
+#[test]
+fn each_list_says_what_came_and_how_much_of_it_is_ours() {
+    let list = |title: &str, trouble| plx_data::plex_lists::Told { title: title.into(), sort: Sort::Films, came: 40, looked_up: 20, held: 12, trouble };
+    let (rows, about, _) = told(Report { lists: vec![list("Trending", None), list("New", Some(Trouble::Refused))], silent: 1, ..Report::default() });
+    let said = |a: &str, b: &str, c: &str| (a.to_owned(), b.to_owned(), c.to_owned());
+    assert_eq!(rows, [said("Trending", "Films · 40 from Plex", "12 of 20 yours"), said("New", "Plex refused", "")]);
+    assert!(about.ends_with("1 server has not answered."), "{about}");
+}
+
+#[test]
+fn with_no_lists_it_says_why() {
+    for (report, says) in [
+        (Report { waiting: true, ..Report::default() }, "Asking Plex for its lists"),
+        (Report::default(), "Plex sent no lists"),
+        (Report { trouble: vec![Trouble::SignedOut], ..Report::default() }, "Plex says you are signed out"),
+        (Report { trouble: vec![Trouble::Unreachable], ..Report::default() }, "Plex could not be reached"),
+        (Report { trouble: vec![Trouble::Unreadable], ..Report::default() }, "Plex sent something unexpected"),
+    ] {
+        let (rows, _, empty) = told(report);
+        assert_eq!((rows.len(), empty), (0, says));
+    }
 }

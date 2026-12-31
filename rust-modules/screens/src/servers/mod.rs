@@ -15,7 +15,6 @@ use plx_plex::plex::ServerId;
 use plx_ui::containers::tabs::STRIP;
 use plx_ui::form::{Activation, Form, FormSection, FormTable, RowKey, RowKind};
 use plx_ui::reflex::OwnTab;
-use plx_ui::route_screen::RouteLayout;
 use plx_ui::screen::{
     Dir, DrawFrame, Enter, FocusSource, HitSource, Link, Part, RenderStrategy, Screen, ScreenEvent,
 };
@@ -23,7 +22,7 @@ use plx_ui::table::Row;
 use plx_ui::table_screen::{Header, TableScreen};
 use plx_ui::{theme, Rect};
 
-use crate::registry::reflex::Listing;
+use crate::registry::reflex::{under_bar, Listing};
 use crate::registry::{AppFx, AppLike, HomeReq, HomeTab, LibraryLike, LibraryReq, BAND};
 
 /// A row, by what it names: a directory that grows moves no selection.
@@ -34,8 +33,6 @@ enum Item {
 }
 
 const TABLE_GROUP: GroupId = GroupId(0);
-/// Clear of the bar, which this page wears and the Settings pages this layout is made for do not.
-const BELOW_BAR: f32 = theme::space::XL;
 const LIBRARY_KEYS: u32 = 0x1_0000;
 const PER_SERVER: u32 = 0x1000;
 
@@ -74,15 +71,6 @@ impl ServersScreen {
         usize::try_from(self.form.table.sel).ok().and_then(|at| self.form.key_at(at)).map_or(0, |key| key.0)
     }
 
-    fn layout() -> RouteLayout {
-        let mut layout = RouteLayout::screen();
-        for column in [&mut layout.narrative, &mut layout.content] {
-            column.y += BELOW_BAR;
-            column.h -= BELOW_BAR;
-        }
-        layout
-    }
-
     fn list(&mut self, directory: DirectoryView<'_>, keep: Option<Item>) {
         self.stamp = Some((directory.epoch(), directory.source_list_gen(), directory.sections_gen()));
         let mut rows = FormSection::new("");
@@ -116,7 +104,7 @@ impl ServersScreen {
 
     fn view<H: AppLike>(&self) -> TableScreen<'_> {
         let crumb = self.open.map(|_| msg::reflex_tab_servers());
-        TableScreen::new(Header::new(Self::layout(), crumb, &self.title, ""), &self.form.table, TABLE_GROUP, self.entry)
+        TableScreen::new(Header::new(under_bar(), crumb, &self.title, ""), &self.form.table, TABLE_GROUP, self.entry)
             .keyed(&self.form)
             // LEFT is not BACK on a page that stands on the bar
             .uncommitted(true)
@@ -224,7 +212,7 @@ impl<H: LibraryLike> Machine<H> for ServersScreen {
                 Handled::Yes
             }
             ScreenEvent::Tick(tick) => {
-                self.form.table.update(tick.dt(), Self::layout().sectioned_table().h);
+                self.form.table.update(tick.dt(), under_bar().sectioned_table().h);
                 Handled::Yes
             }
             ScreenEvent::FocusMoved { to, .. } => {

@@ -28,6 +28,16 @@ pub(crate) fn mount<H: Host<Arg = AppArg> + LibraryLike>(
     }
 }
 
+/// The Settings pages' two columns, clear of the bar, which a page of ours wears and those do not.
+pub(crate) fn under_bar() -> plx_ui::route_screen::RouteLayout {
+    let mut layout = plx_ui::route_screen::RouteLayout::screen();
+    for column in [&mut layout.narrative, &mut layout.content] {
+        column.y += plx_ui::theme::space::XL;
+        column.h -= plx_ui::theme::space::XL;
+    }
+    layout
+}
+
 /// Home, while the own layout is on.
 pub(crate) fn mount_home<H: Host<Arg = AppArg> + HomeLike>(
     id: InstanceId, entry: EntryId, ret: &ReturnState<u32, PageMemory>,
@@ -86,7 +96,7 @@ pub(crate) mod tests {
     fn the_recorded_shapes_are_these() {
         assert_eq!([super::super::discover::DiscoverScreen::SHAPE, super::super::library::KidsScreen::SHAPE,
             super::super::servers::ServersScreen::SHAPE], [
-            "DiscoverScreen{entry:u32}",
+            "DiscoverScreen{entry:u32,sel:u32}",
             "KidsScreen{tab:u32,pad:Option<{then:u32,typed:u32}>,page:RecommendedScreen}",
             "ServersScreen{entry:u32,open:Option<u32>,sel:u32}",
         ]);

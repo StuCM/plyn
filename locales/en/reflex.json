@@ -4,9 +4,88 @@
     "description": "Reflex: the Discover tab on the top bar.",
     "translate": false
   },
-  "reflex.discover.pending": {
-    "value": "Discover is on its way",
-    "description": "Reflex: the Discover page before its rows are built.",
+  "reflex.discover.about": {
+    "value": "For now this page only shows which lists Plex sends, and how many of their titles are on your servers.",
+    "description": "Reflex: the read-out on the Discover page: what the page is, until its own layout is built.",
+    "translate": false
+  },
+  "reflex.discover.reading": {
+    "value": "Asking Plex for its lists",
+    "description": "Reflex: the read-out on the Discover page: nothing has been answered yet.",
+    "translate": false
+  },
+  "reflex.discover.none": {
+    "value": "Plex sent no lists",
+    "description": "Reflex: the read-out on the Discover page: no list came.",
+    "translate": false
+  },
+  "reflex.discover.held": {
+    "value": "{held} of {looked} yours",
+    "args": {
+      "held": "i64",
+      "looked": "i64"
+    },
+    "description": "Reflex: the read-out on the Discover page: titles looked for that a server holds.",
+    "translate": false
+  },
+  "reflex.discover.came": {
+    "value": "{kind} · {came} from Plex",
+    "args": {
+      "kind": "str",
+      "came": "i64"
+    },
+    "description": "Reflex: the read-out on the Discover page: what a list holds and how many titles it came with.",
+    "translate": false
+  },
+  "reflex.discover.films": {
+    "value": "Films",
+    "description": "Reflex: the read-out on the Discover page: a list of films.",
+    "translate": false
+  },
+  "reflex.discover.shows": {
+    "value": "Shows",
+    "description": "Reflex: the read-out on the Discover page: a list of shows.",
+    "translate": false
+  },
+  "reflex.discover.both": {
+    "value": "Films and shows",
+    "description": "Reflex: the read-out on the Discover page: a list of both.",
+    "translate": false
+  },
+  "reflex.discover.other": {
+    "value": "No films or shows",
+    "description": "Reflex: the read-out on the Discover page: a list of neither.",
+    "translate": false
+  },
+  "reflex.discover.signed_out": {
+    "value": "Plex says you are signed out",
+    "description": "Reflex: the read-out on the Discover page: a read refused for want of a sign-in.",
+    "translate": false
+  },
+  "reflex.discover.refused": {
+    "value": "Plex refused",
+    "description": "Reflex: the read-out on the Discover page: a read refused.",
+    "translate": false
+  },
+  "reflex.discover.unreachable": {
+    "value": "Plex could not be reached",
+    "description": "Reflex: the read-out on the Discover page: no answer.",
+    "translate": false
+  },
+  "reflex.discover.unreadable": {
+    "value": "Plex sent something unexpected",
+    "description": "Reflex: the read-out on the Discover page: an answer this app cannot read.",
+    "translate": false
+  },
+  "reflex.discover.silent": {
+    "value": {
+      "one": "{count} server has not answered",
+      "other": "{count} servers have not answered"
+    },
+    "args": {
+      "count": "i64"
+    },
+    "description": "Reflex: the read-out on the Discover page: servers not yet heard from about the titles.",
     "translate": false
   },
   "reflex.home.continue": {

@@ -57,12 +57,6 @@ impl Bridge<'_> {
         if changed && open.is_some() {
             d.present.note_in_scope(Scope::Page, PresentEvent::Damage(Provenance::Landing(MachineId::Nav)));
         }
-        let Some(job) = job else { return };
-        let slot = std::sync::Arc::new(std::sync::Mutex::new(Some(job)));
-        let taken = std::sync::Arc::clone(&slot);
-        let take = |slot: &std::sync::Mutex<Option<plx_data::kids::Job>>| slot.lock().unwrap_or_else(|e| e.into_inner()).take();
-        if !plx_base::task::spawn_small("kids-rows", move || if let Some(job) = take(&taken) { job.run() }) {
-            if let Some(job) = take(&slot) { job.refuse(); }
-        }
+        if let Some(job) = job { super::on_worker("kids-rows", job, plx_data::kids::Job::run, plx_data::kids::Job::refuse); }
     }
 }

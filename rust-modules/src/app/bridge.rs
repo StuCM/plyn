@@ -5165,6 +5165,7 @@ fn frame_ingest_ext(
     // A Related window that landed is installed here, ahead of the notices below, so the Detail
     // page is told of it in the frame that first draws it (`MetadataStore::pump_related`).
     rig.stores.metadata.pump_related();
+    rig.lists_pump(d, tick.ms);
     let (browse_changed, hubs_changed, search_changed) = rig.capture_views(d);
     // A directory that just landed (or a server re-pointed at a new client) has every section's
     // Collections count asked for now, so a library switch finds its answer already there

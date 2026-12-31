@@ -15,6 +15,8 @@ use plx_ui::widgets::{self, TabFace};
 
 #[path = "reflex/kids.rs"]
 pub(in crate::app) mod kids;
+#[path = "reflex/lists.rs"]
+mod lists;
 
 type Return = plx_ui::screen::ReturnState<u32, PageMemory>;
 
@@ -22,6 +24,16 @@ type Return = plx_ui::screen::ReturnState<u32, PageMemory>;
 #[derive(Default)]
 pub(crate) struct Held {
     kids: plx_data::kids::Kids,
+    lists: plx_data::plex_lists::Lists,
+}
+
+/// Run a page's read on a worker; one that cannot start is told so.
+fn on_worker<J: Send + 'static>(name: &'static str, job: J, run: fn(J), refuse: fn(J)) {
+    let slot = std::sync::Arc::new(std::sync::Mutex::new(Some(job)));
+    let taken = std::sync::Arc::clone(&slot);
+    if !plx_base::task::spawn_small(name, move || if let Some(job) = taken.lock().unwrap_or_else(|e| e.into_inner()).take() { run(job) }) {
+        if let Some(job) = slot.lock().unwrap_or_else(|e| e.into_inner()).take() { refuse(job); }
+    }
 }
 
 /// The rows a page of ours answers a library page's question with, while it is the one asking.
@@ -156,3 +168,6 @@ mod home_tests;
 #[cfg(test)]
 #[path = "reflex_servers_tests.rs"]
 mod servers_tests;
+#[cfg(test)]
+#[path = "reflex_lists_tests.rs"]
+mod lists_tests;
