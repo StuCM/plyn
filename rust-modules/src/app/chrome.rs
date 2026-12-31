@@ -50,7 +50,7 @@ impl Pill {
 }
 
 /// The strip's destination keys in strip order: Home, one key per type pill, Live TV when tunable
-/// channels are available, Discover (Reflex), the Watchlist bookmark, Search. The one place that order is written;
+/// channels are available, the Watchlist bookmark, Search. The one place that order is written;
 /// `refresh` publishes it and the pill maps below read it, so no map assumes Search's index.
 fn strip_keys(directory: DirectoryView<'_>, live_tv: bool) -> Vec<u32> {
     let mut keys = vec![widgets::TAB_KEY_HOME];
@@ -65,7 +65,6 @@ fn strip_keys(directory: DirectoryView<'_>, live_tv: bool) -> Vec<u32> {
         return keys;
     }
     if live_tv { keys.push(widgets::TAB_KEY_LIVETV); }
-    keys.push(widgets::TAB_KEY_DISCOVER);
     keys.push(widgets::TAB_KEY_WATCHLIST);
     keys.push(widgets::TAB_KEY_SEARCH);
     keys
@@ -568,13 +567,12 @@ mod tests {
         };
         snapshot.refresh(&plx_ui::fixture::FixtureMeasure, directory.view(), true);
         assert_eq!(snapshot.keys, vec![widgets::TAB_KEY_HOME, widgets::TAB_KEY_MOVIES,
-            widgets::TAB_KEY_SHOWS, widgets::TAB_KEY_LIVETV, widgets::TAB_KEY_DISCOVER,
-            widgets::TAB_KEY_WATCHLIST, widgets::TAB_KEY_SEARCH]);
+            widgets::TAB_KEY_SHOWS, widgets::TAB_KEY_LIVETV, widgets::TAB_KEY_WATCHLIST, widgets::TAB_KEY_SEARCH]);
         let words: Vec<&str> = snapshot.faces.iter().filter_map(|face| match face {
             TabFace::Label(word) => Some(word.as_str()),
             TabFace::Icon(_) => None,
         }).collect();
-        assert_eq!(words, ["Home", "Movies", "TV Shows", "Live TV", "Discover"]);
+        assert_eq!(&words[..4], &["Home", "Movies", "TV Shows", "Live TV"]);
         assert_eq!(snapshot.faces.last(), Some(&TabFace::Icon(Icon::Search)));
         assert_eq!(snapshot.faces[snapshot.faces.len() - 2], TabFace::Icon(Icon::Bookmark),
             "the Watchlist bookmark sits just before Search");
@@ -582,23 +580,21 @@ mod tests {
         snapshot.members(0, None, 0.0, 0.0, &mut members);
         assert_eq!(members.iter().map(|member| member.elem).collect::<Vec<_>>(),
             vec![widgets::TAB_KEY_CHIP, widgets::TAB_KEY_HOME, widgets::TAB_KEY_MOVIES,
-                widgets::TAB_KEY_SHOWS, widgets::TAB_KEY_LIVETV, widgets::TAB_KEY_DISCOVER,
-            widgets::TAB_KEY_WATCHLIST, widgets::TAB_KEY_SEARCH]);
+                widgets::TAB_KEY_SHOWS, widgets::TAB_KEY_LIVETV, widgets::TAB_KEY_WATCHLIST, widgets::TAB_KEY_SEARCH]);
     }
 
     #[test]
     fn every_projected_pill_round_trips_by_stable_section_identity() {
         use plx_data::stores::browse::SecKind::{Movie, Show};
         let keys = [widgets::TAB_KEY_HOME, widgets::TAB_KEY_MOVIES, widgets::TAB_KEY_SHOWS,
-            widgets::TAB_KEY_LIVETV, widgets::TAB_KEY_DISCOVER, widgets::TAB_KEY_WATCHLIST, widgets::TAB_KEY_SEARCH];
+            widgets::TAB_KEY_LIVETV, widgets::TAB_KEY_WATCHLIST, widgets::TAB_KEY_SEARCH];
         assert_eq!(pill_in(0, &keys), Pill::Home);
         assert_eq!(pill_in(1, &keys), Pill::Section(Movie));
         assert_eq!(pill_in(2, &keys), Pill::Section(Show));
         assert_eq!(pill_in(3, &keys), Pill::LiveTv);
-        assert_eq!(pill_in(4, &keys), Pill::Discover);
-        assert_eq!(pill_in(5, &keys), Pill::Watchlist);
-        assert_eq!(pill_in(6, &keys), Pill::Search);
-        assert_eq!(pill_in(7, &keys), Pill::Home);
+        assert_eq!(pill_in(4, &keys), Pill::Watchlist);
+        assert_eq!(pill_in(5, &keys), Pill::Search);
+        assert_eq!(pill_in(6, &keys), Pill::Home);
         for i in 0..keys.len() {
             assert_eq!(pill_index(pill_in(i, &keys), &keys), Some(i));
         }
@@ -625,16 +621,13 @@ mod tests {
         let directory = directory(&[SecKind::Movie, SecKind::Show]);
         let view = directory.view();
         assert_eq!(strip_keys(view, true), vec![widgets::TAB_KEY_HOME, widgets::TAB_KEY_MOVIES,
-            widgets::TAB_KEY_SHOWS, widgets::TAB_KEY_LIVETV, widgets::TAB_KEY_DISCOVER,
-            widgets::TAB_KEY_WATCHLIST, widgets::TAB_KEY_SEARCH]);
+            widgets::TAB_KEY_SHOWS, widgets::TAB_KEY_LIVETV, widgets::TAB_KEY_WATCHLIST, widgets::TAB_KEY_SEARCH]);
         assert_eq!(pill_of(view, true, Pill::LiveTv), Some(3));
-        assert_eq!(pill_of(view, true, Pill::Discover), Some(4));
-        assert_eq!(pill_of(view, true, Pill::Watchlist), Some(5));
-        assert_eq!(pill_of(view, true, Pill::Search), Some(6));
+        assert_eq!(pill_of(view, true, Pill::Watchlist), Some(4));
+        assert_eq!(pill_of(view, true, Pill::Search), Some(5));
         assert_eq!(pill_at(view, true, 3), Pill::LiveTv);
-        assert_eq!(pill_at(view, true, 4), Pill::Discover);
-        assert_eq!(pill_at(view, true, 5), Pill::Watchlist);
-        assert_eq!(pill_at(view, true, 6), Pill::Search);
+        assert_eq!(pill_at(view, true, 4), Pill::Watchlist);
+        assert_eq!(pill_at(view, true, 5), Pill::Search);
     }
 
     #[test]
@@ -642,14 +635,12 @@ mod tests {
         let directory = directory(&[SecKind::Movie, SecKind::Show]);
         let view = directory.view();
         assert_eq!(strip_keys(view, false), vec![widgets::TAB_KEY_HOME, widgets::TAB_KEY_MOVIES,
-            widgets::TAB_KEY_SHOWS, widgets::TAB_KEY_DISCOVER, widgets::TAB_KEY_WATCHLIST, widgets::TAB_KEY_SEARCH]);
+            widgets::TAB_KEY_SHOWS, widgets::TAB_KEY_WATCHLIST, widgets::TAB_KEY_SEARCH]);
         assert_eq!(pill_of(view, false, Pill::LiveTv), None);
-        assert_eq!(pill_of(view, false, Pill::Discover), Some(3));
-        assert_eq!(pill_of(view, false, Pill::Watchlist), Some(4));
-        assert_eq!(pill_of(view, false, Pill::Search), Some(5));
-        assert_eq!(pill_at(view, false, 3), Pill::Discover);
-        assert_eq!(pill_at(view, false, 4), Pill::Watchlist);
-        assert_eq!(pill_at(view, false, 5), Pill::Search);
+        assert_eq!(pill_of(view, false, Pill::Watchlist), Some(3));
+        assert_eq!(pill_of(view, false, Pill::Search), Some(4));
+        assert_eq!(pill_at(view, false, 3), Pill::Watchlist);
+        assert_eq!(pill_at(view, false, 4), Pill::Search);
         for live_tv in [false, true] {
             for i in 0..strip_keys(view, live_tv).len() {
                 assert_eq!(pill_of(view, live_tv, pill_at(view, live_tv, i)), Some(i));
@@ -829,8 +820,7 @@ mod tests {
             let mut snapshot = bar();
             snapshot.label = name.into();
             snapshot.tabs_generation = None;
-            // No Live TV: with Discover's word as well as Live TV's the bar has no room for either label.
-            snapshot.refresh(measure, directory.view(), false);
+            snapshot.refresh(measure, directory.view(), true);
             snapshot.set_room(people(3), measure);
             let priced = snapshot.read(0.0, 1.0).room.unwrap().label_w;
             assert!(priced > 0.0, "{name}: premise: beside the folded chip the bar has room for the label");
@@ -862,7 +852,6 @@ mod tests {
                 widgets::TAB_KEY_SHOWS,
                 widgets::TAB_KEY_VIDEOS,
                 widgets::TAB_KEY_LIVETV,
-                widgets::TAB_KEY_DISCOVER,
                 widgets::TAB_KEY_WATCHLIST,
                 widgets::TAB_KEY_SEARCH,
             ]
@@ -876,7 +865,7 @@ mod tests {
         }).collect();
         // Even with a single Other Videos library titled "Library 2", the pill keeps the fixed
         // localized "Videos" label (matching Movies and TV Shows).
-        assert_eq!(words, ["Home", "Movies", "TV Shows", "Videos", "Live TV", "Discover"]);
+        assert_eq!(words, ["Home", "Movies", "TV Shows", "Videos", "Live TV"]);
 
         assert_eq!(pill_of(full.view(), true, Pill::Section(SecKind::Video)), Some(3));
         assert_eq!(pill_at(full.view(), true, 3), Pill::Section(SecKind::Video));
