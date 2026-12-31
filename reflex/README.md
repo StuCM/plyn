@@ -22,6 +22,7 @@ Please do not report Reflex's bugs to Płyń.
 | A quality per film: which file and ceiling each size plays, and what is remembered | `rust-modules/media/src/route/film_quality.rs`, `decision_film_quality.rs` |
 | Quality button on the film page | `rust-modules/appkit/src/quality_list.rs`, hooks in `screens/src/detail/hero.rs`, `detail/mod.rs`, `versions_panel.rs`, `registry.rs`, `src/app/content.rs` |
 | *Also available* names the servers, and a row shows the best file there | `rust-modules/appkit/src/server_names.rs`, hooks in `screens/src/detail/hero.rs`, `alt_sources.rs`, `data/src/metadata.rs` |
+| Shorter top bar (no Videos, Live TV or Watchlist); a library's three pages as tabs, opening on *For you* | `rust-modules/appkit/src/own_layout.rs`, `screens/src/library/tabs.rs`, hooks in `screens/src/library/` (`header.rs`, `toolbar.rs`, `mod.rs`, `recommended.rs`), `src/app/chrome.rs`, `content.rs`, `bridge.rs`; tests in `src/app/own_tabs_tests.rs` |
 | Discover tab (empty for now) | `rust-modules/screens/src/discover/` |
 
 ## Building

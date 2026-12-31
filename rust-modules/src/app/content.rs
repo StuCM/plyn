@@ -1323,12 +1323,23 @@ pub(crate) fn library_navigation(
     match request {
         LibraryReq::OpenListing { listing, section } => {
             use plx_screens::library::Listing;
+            // Reflex: from a tab over the grid, All uncovers the grid and another tab takes this one's place
+            let on_tab = plx_appkit::own_layout::on()
+                && matches!(pages.top_arg(), Some(AppArg::LibraryCollections { .. } | AppArg::LibraryRecommended { .. }));
+            if on_tab && *listing == Listing::All {
+                bridge::nav_pop_with_return(pages, ret);
+                return None;
+            }
             let arg = match listing {
                 Listing::Collections => AppArg::LibraryCollections { section: *section },
                 Listing::Recommended => AppArg::LibraryRecommended { section: *section },
                 // The full grid is the page underneath: nothing pushes it.
                 Listing::All => return None,
             };
+            if on_tab {
+                pages.request_with_return(MachineId::Nav, NavOp::SelectTabWithChild { tab: AppArg::Library, child: arg }, ret);
+                return None;
+            }
             bridge::nav_push_with_return(pages, arg, ret);
         }
         LibraryReq::Account => chip_activate(pages),

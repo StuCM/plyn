@@ -48,6 +48,7 @@ impl LibraryScreen {
         // The Collections page's row: the crumb (its own element, `CRUMB_ROOT`) and, only when the
         // server declares two sorts, the one Sort control. No Collections, Recommended or menu.
         if self.listing == Listing::Collections { return if self.collections_sort { &[SORTFILTER] } else { &[] }; }
+        if tabs::on() { return if self.folded.len() > 1 { &[MORE, SORTFILTER] } else { &[SORTFILTER] }; }
         if matches!(self.collections, CollectionsControl::Count(_)) { &[COLLECTIONS, RECOMMENDED, SORTFILTER] }
         else { &[RECOMMENDED, SORTFILTER] }
     }

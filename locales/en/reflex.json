@@ -8,5 +8,20 @@
     "value": "Discover is on its way",
     "description": "Reflex: the Discover page before its rows are built.",
     "translate": false
+  },
+  "reflex.library.for_you": {
+    "value": "For you",
+    "description": "Reflex: a library page's tabs, the tab over the rows the server suggests.",
+    "translate": false
+  },
+  "reflex.library.all_films": {
+    "value": "All films",
+    "description": "Reflex: a library page's tabs, the tab over every film, as a grid.",
+    "translate": false
+  },
+  "reflex.library.all_shows": {
+    "value": "All shows",
+    "description": "Reflex: a library page's tabs, the tab over every show, as a grid.",
+    "translate": false
   }
 }

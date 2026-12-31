@@ -3,6 +3,7 @@ mod identity;
 mod bookmark;
 mod layout;
 mod recommended;
+mod tabs;
 pub use recommended::RecommendedScreen;
 mod lookahead;
 mod parts;
@@ -1055,6 +1056,7 @@ impl LibraryScreen {
         // and none of them moves focus, so no `FocusMoved` will release it.
         self.provisional = None;
         self.placed.retain(|(_, placed)| *placed != elem);
+        if let Some(listing) = tabs::listing_of(elem) { self.open_listing(listing, cx, fx); return Handled::Yes; }
         // Options opens its menu; each favorite name requests a section transition.
         match elem {
             // The Collections page lists the library's collections (type 18).
@@ -1333,7 +1335,7 @@ impl LibraryScreen {
             BackStep::Leave => {
                 // The Collections page was pushed over the library, so it pops to it; the library
                 // itself goes Home.
-                if self.listing == Listing::Collections { fx.push(Fx::App(AppFx::Content(crate::registry::ContentReq::Back))); }
+                if self.listing == Listing::Collections && !tabs::on() { fx.push(Fx::App(AppFx::Content(crate::registry::ContentReq::Back))); }
                 else { fx.push(Fx::App(AppFx::Library(LibraryReq::BackToHome { kind: self.kind }))); }
             }
         }

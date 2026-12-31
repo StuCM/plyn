@@ -1531,7 +1531,13 @@ impl Bridge<'_> {
         let directory = self.retained.directory.view();
         let (machine, key) = Self::library_identity(directory.sections().get(directory.preferred(kind)?)?)?;
         let section = u32::try_from(key).ok()?;
-        let child = match self.library_pages().get(machine, key)?.page {
+        let page = match self.library_pages().get(machine, key) {
+            Some(view) => view.page,
+            // Reflex: a library opens on its first tab until another is chosen
+            None if plx_appkit::own_layout::on() => LibraryPage::Recommended,
+            None => return None,
+        };
+        let child = match page {
             LibraryPage::Grid => return None,
             LibraryPage::Collections => AppArg::LibraryCollections { section },
             LibraryPage::Recommended => AppArg::LibraryRecommended { section },
@@ -7203,6 +7209,10 @@ mod collection_crumb_route_tests;
 #[cfg(test)]
 #[path = "library_route_tests.rs"]
 mod library_route_tests;
+
+#[cfg(test)]
+#[path = "own_tabs_tests.rs"]
+mod own_tabs_tests;
 
 #[cfg(test)]
 #[path = "watchlist_wiring_tests.rs"]
