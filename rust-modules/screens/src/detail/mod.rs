@@ -3638,8 +3638,9 @@ impl DetailScreen {
                 .ground(ground)
                 .scale(scale)
                 .draw(&Env::inert(), p),
-                hero::HeroCtl::Alt => {
-                    Button::new(hero::alt_label().as_ptr(), theme::size::BODY, rect)
+                hero::HeroCtl::Alt | hero::HeroCtl::Version if ctl == hero::HeroCtl::Alt || set.quality.is_some() => {
+                    let label = set.quality.filter(|_| ctl == hero::HeroCtl::Version).map_or_else(hero::alt_label, |size| size.c_label());
+                    Button::new(label.as_ptr(), theme::size::BODY, rect)
                         .trailing_icon(hero::ALT_ICON)
                         .focus_mix(fill)
                         .palette(palette)
@@ -4958,6 +4959,7 @@ impl DetailScreen {
             delete: self.delete_allowed && self.detail(meta).and_then(hero_delete_subject).is_some(),
             play_trailer: self.detail(meta).and_then(hero::trailer_play).is_some(),
             version: self.detail(meta).is_some_and(|d| hero_versions(d).len() >= 2),
+            quality: self.detail(meta).and_then(quality_shown),
             tracks: self.detail(meta).is_some_and(|d| meta.has_preplay_tracks(d.sid, d.play_rk(), taken_version(d))),
             go_show: self.detail(meta).is_some_and(|d| hero::go_to_show_target(d).is_some()),
             restart,
@@ -5263,6 +5265,15 @@ impl DetailScreen {
     ) {
         let Some(d) = self.detail(meta) else { return };
         let rk = d.play_rk();
+        if let Some(size) = plx_appkit::quality_list::size_of(media) {
+            if plx_media::route::film_rows(d).0.iter().any(|r| r.choice().is_some_and(|c| c.size == size)) {
+                let sid = plx_media::route::item_sid(d.sid);
+                let rk = rk.to_owned();
+                self.content(fx, ContentReq::SelectVersion { sid, rk, media });
+                fx.invalidate(Provenance::Input);
+            }
+            return;
+        }
         if !hero_versions(d).iter().any(|v| v.id == media) {
             return;
         }
@@ -5454,6 +5465,12 @@ pub(crate) fn hero_versions(d: &Detail) -> &[plx_data::pms::MediaVersion] {
     } else {
         &d.versions
     }
+}
+
+/// Reflex: the size the hero's Quality pill names, the largest row while none of them can play.
+fn quality_shown(d: &Detail) -> Option<plx_media::route::FilmSize> {
+    let (rows, now) = plx_media::route::film_rows(d);
+    now.map(|c| c.size).or_else(|| rows.first().map(|r| r.size()))
 }
 
 /// **The version Play takes now**, the row of the Select Version list that wears the check mark: the profile's

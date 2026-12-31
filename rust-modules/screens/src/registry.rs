@@ -1007,6 +1007,15 @@ fn versions_of<'a>(
     }
 }
 
+/// Reflex: the Quality list the panel shows in place of the versions on a Detail page, `None` while the
+/// feature is off and on the failure screen, which offers the failed item's files.
+fn quality_of(
+    meta: plx_data::metadata::MetadataView<'_>, arg: &crate::versions_panel::VersionsArg,
+) -> Option<(Vec<plx_media::route::FilmQualityRow>, Option<plx_media::route::FilmQuality>)> {
+    versions_page(meta, arg).filter(|_| arg.source == crate::versions_panel::Source::Page)
+        .map(plx_media::route::film_rows).filter(|(rows, _)| !rows.is_empty())
+}
+
 /// The loaded Detail when it is the item `(sid, rk)`: the page the hero's panels belong to.
 fn loaded_page<'a>(
     meta: plx_data::metadata::MetadataView<'a>,
@@ -3259,8 +3268,14 @@ where
                 crate::alt_sources::AltSourcesScreen::new(entry, arg.clone(), H::metadata(cx)),
             ),
             AppArg::VersionsPanel(arg) => {
-                let (versions, taken) = versions_of(H::metadata(cx), arg);
-                Box::new(crate::versions_panel::VersionsPanelScreen::new(entry, arg.clone(), versions, taken, H::screen_inputs(cx).can_play()))
+                let can_play = H::screen_inputs(cx).can_play();
+                match quality_of(H::metadata(cx), arg) {
+                    Some((rows, now)) => Box::new(crate::versions_panel::VersionsPanelScreen::quality(entry, arg.clone(), &rows, now, can_play)),
+                    None => {
+                        let (versions, taken) = versions_of(H::metadata(cx), arg);
+                        Box::new(crate::versions_panel::VersionsPanelScreen::new(entry, arg.clone(), versions, taken, can_play))
+                    }
+                }
             }
             AppArg::PreplayPanel(arg) => {
                 let tracks = preplay_tracks_of(H::metadata(cx), arg);

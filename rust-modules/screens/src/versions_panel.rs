@@ -153,6 +153,23 @@ impl VersionsPanelScreen {
         Self { entry, arg, versions: versions.iter().map(|v| v.id).collect(), menu }
     }
 
+    /// Reflex: the same panel over the film's sizes (`plx_appkit::quality_list`), opened on the one Play takes.
+    pub fn quality(
+        entry: EntryId, arg: VersionsArg, rows: &[plx_media::route::FilmQualityRow],
+        now: Option<plx_media::route::FilmQuality>, can_play: bool,
+    ) -> Self {
+        let mut menu = Menu::new(host_of(&arg), Class::Picker, plx_ui::table_screen::BAND_BASE);
+        let unavailable = (!can_play).then(plx_os::i18n::msg::browse_detail_no_playback);
+        let opening = rows.iter().position(|r| now.is_some_and(|c| c.size == r.size())).unwrap_or(0);
+        menu.step(Event::ReplaceRoot { slide: None }, &mut |page| {
+            page.is_none().then(|| {
+                let form = Form::new().section(plx_appkit::quality_list::section(rows, now, VersionRow, unavailable));
+                Page::root(form).initial(Some(VersionRow(opening as u16)))
+            })
+        });
+        Self { entry, arg, versions: rows.iter().map(|r| plx_appkit::quality_list::id_of(r.size())).collect(), menu }
+    }
+
     /// The panel's table and cursor.
     pub fn form(&self) -> &plx_ui::form::FormTable<VersionRow, MediaId, Infallible> {
         self.menu.form()

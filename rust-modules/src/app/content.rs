@@ -856,6 +856,14 @@ fn content_command(app: &mut ScreenCommandApp<'_, '_>, source: MachineId, reques
             // The Select Version list's commit: remembered for the seated profile, which is what the
             // page's Play and Resume and its facts line read. It starts nothing and leaves the page.
             ContentReq::SelectVersion { sid, rk, media } => {
+                if let Some(size) = plx_appkit::quality_list::size_of(media) {
+                    let picked = app.bridge.metadata_view().current().filter(|d| d.play_rk() == rk)
+                        .and_then(|d| plx_media::route::film_rows(d).0.into_iter().filter_map(|r| r.choice()).find(|c| c.size == size));
+                    if let Some(choice) = picked {
+                        plx_media::route::choose_film_quality(sid, &rk, choice);
+                    }
+                    return AppCommandOutcome::Completed;
+                }
                 plx_media::route::choose_version(sid, &rk, media);
             }
             ContentReq::CommitPreplayPick { tracks, sel, source: tracks_from } => {

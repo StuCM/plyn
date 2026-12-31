@@ -70,8 +70,9 @@ fn file(sid: ServerId, rk: &str, media: plx_plex::plex::MediaId, quality: Qualit
     })
 }
 
-/// The Quality list for the item this page's Play starts, and the row it starts on.
+/// The Quality list for the item this page's Play starts, and the row it starts on. Empty while off.
 pub fn film_rows(d: &plx_data::metadata::Detail) -> (Vec<Row>, Option<Choice>) {
+    if !ON.load(Relaxed) { return (Vec::new(), None); }
     let rows = film_quality::rows(&files_of(d));
     let (sid, rk) = (item_sid(d.sid), d.play_rk());
     let kept = remembered(sid, rk)

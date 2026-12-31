@@ -31,6 +31,10 @@ impl Size {
         match self { Size::K4 => "4K", Size::P1080 => "1080p", Size::P720 => "720p", Size::P480 => "480p" }
     }
 
+    pub fn c_label(self) -> &'static std::ffi::CStr {
+        match self { Size::K4 => c"4K", Size::P1080 => c"1080p", Size::P720 => c"720p", Size::P480 => c"480p" }
+    }
+
     fn ceiling(self) -> Quality {
         match self {
             Size::K4 => Quality::Original,
