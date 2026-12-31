@@ -28,10 +28,12 @@ pub(in crate::app) fn load_names(controlled: bool) {
     names::load(std::fs::read(names_file()).ok().as_deref());
 }
 
-/// Everything on this television is being deleted: the names go with it.
-pub(in crate::app) fn forget_names() -> [std::path::PathBuf; 1] {
+/// Everything on this television is being deleted: the names, the PIN and Plex's lists go with it.
+pub(in crate::app) fn forget() -> [std::path::PathBuf; 3] {
     names::load(None);
-    [names_file()]
+    lock::load(None);
+    plx_data::plex_lists::forget();
+    [names_file(), lock_file(), super::lists::file()]
 }
 
 fn save(file: std::path::PathBuf, bytes: Vec<u8>, failed: &'static str) {
@@ -51,11 +53,12 @@ pub(in crate::app) fn keeps_in(arg: &ContentArg) -> bool {
 
 /// Keep a child in: whatever moved the app off the Kids page (a restart, a link from the television's
 /// own search, a remote on a phone), go back there.
-fn keep_in(d: &mut Dispatcher<AppHost>) {
+fn keep_in(d: &mut Dispatcher<AppHost>, now: u32) {
     let entries = &d.nav.tabs.stack.entries;
     let here = entries.iter().any(|page| page.arg == AppArg::Reflex(OwnTab::Kids));
     let signed_in = entries.first().is_some_and(|page| page.arg == AppArg::Home);
-    lock::here(here);
+    let alone = !super::super::surface_up(d, |_| true) && !d.has_parked_nav(|_| true);
+    lock::here(here, alone, now);
     if lock::holds() && signed_in && !here && !d.has_parked_nav(|_| true) {
         super::super::nav_select_tab(d, AppArg::Reflex(OwnTab::Kids));
     }
@@ -67,7 +70,7 @@ fn keep_in(d: &mut Dispatcher<AppHost>) {
 
 impl Bridge<'_> {
     pub(in super::super) fn kids_pump(&mut self, d: &mut Dispatcher<AppHost>, now: u32) {
-        keep_in(d);
+        keep_in(d, now);
         let open = d.nav.top_page().and_then(|page| page.inst.as_ref()?.screen.as_any()?
             .downcast_ref::<plx_screens::library::KidsScreen>().map(|kids| kids.tab()));
         let retained = &mut *self.retained;

@@ -13,6 +13,7 @@ use plx_plex::plex::{Client, ClientKey, Metadata, ServerId};
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 
 pub const LOOKED_UP: usize = 20;
@@ -77,6 +78,13 @@ enum Mail {
 
 type Mailbox = Arc<Mutex<Option<Mail>>>;
 
+/// How often everything on this television has been deleted: work from before writes nothing.
+static ERASED: AtomicU32 = AtomicU32::new(0);
+
+pub fn forget() {
+    ERASED.fetch_add(1, Relaxed);
+}
+
 enum Work {
     Load,
     /// `saved`: today's lists, when only some servers are still to be asked about them.
@@ -88,6 +96,7 @@ pub struct Job {
     work: Work,
     file: PathBuf,
     mail: Mailbox,
+    erased: u32,
 }
 
 impl Job {
@@ -115,6 +124,7 @@ impl Job {
     }
 
     fn save(&self, saved: &Saved) {
+        if ERASED.load(Relaxed) != self.erased { return; }
         let wrote = serde_json::to_vec(saved).is_ok_and(|bytes| plx_base::paths::ensure_persistent_state_root().is_ok()
             && plx_plex::plex::session::write_atomic(&self.file, &bytes).is_ok());
         if !wrote { plx_base::eventlog::log("plex lists: could not be saved"); }
@@ -275,6 +285,7 @@ pub struct Lists {
     tried: Vec<(String, u32)>,
     /// What the rows were made from: a server that comes or goes, or a favourite that changes.
     shown: Vec<(String, ServerId, Vec<(i64, bool)>)>,
+    erased: u32,
 }
 
 impl Lists {
@@ -282,6 +293,8 @@ impl Lists {
     /// moved, and what to run next.
     pub fn pump(&mut self, open: bool, now: u32, file: impl FnOnce() -> PathBuf, auth: impl FnOnce() -> Option<WatchlistAuth>,
         servers: impl FnOnce() -> Vec<Server>) -> (bool, Option<Job>) {
+        let erased = ERASED.load(Relaxed);
+        if erased != self.erased { *self = Self { erased, since: self.since, ..Self::default() }; }
         let mail = self.mail.lock().unwrap_or_else(|e| e.into_inner()).take();
         let mut moved = mail.is_some();
         match mail {
@@ -297,7 +310,7 @@ impl Lists {
         let is = auth.as_ref().map(who);
         if is != self.who {
             // the last profile's work answers a mailbox nobody reads; what is on disk may be this one's
-            *self = Self { who: is, since: self.since, ..Self::default() };
+            *self = Self { who: is, since: self.since, erased, ..Self::default() };
             moved = true;
         }
         self.saved.take_if(|saved| self.who.as_ref() != Some(&saved.who));
@@ -330,7 +343,7 @@ impl Lists {
             Work::Read { auth, saved: today, servers: to_ask }
         };
         self.out = true;
-        Some(Job { work, file: file(), mail: Arc::clone(&self.mail) })
+        Some(Job { work, file: file(), mail: Arc::clone(&self.mail), erased: self.erased })
     }
 
     fn publish(&self, servers: &[Server]) {

@@ -18,10 +18,16 @@ struct Lock {
     was_here: bool,
     #[serde(skip)]
     unsaved: bool,
+    /// Since when (ms) the page has stood alone after the PIN let someone out.
+    #[serde(skip)]
+    stayed: Option<u32>,
 }
 
+/// The PIN opened a menu, not another page: this long (ms) after the menu has closed, the door has too.
+const STAYED: u32 = 500;
+
 impl Lock {
-    const NEW: Self = Self { pin: None, inside: false, was_here: false, unsaved: false };
+    const NEW: Self = Self { pin: None, inside: false, was_here: false, unsaved: false, stayed: None };
 
     fn read(bytes: &[u8]) -> Self {
         let mut lock: Self = serde_json::from_slice(bytes).unwrap_or_default();
@@ -35,9 +41,13 @@ impl Lock {
         (self.pin, self.inside) = (pin, inside);
     }
 
-    /// One frame of the app: is the Kids page on the stack? Arriving there closes the door.
-    fn here(&mut self, here: bool) {
-        if here && !self.was_here && self.pin.is_some() { self.put(self.pin.clone(), true); }
+    /// One frame of the app: is the Kids page on the stack, and does it stand alone (no menu, no Settings,
+    /// no page on its way)? Arriving there closes the door, and so does staying there.
+    fn here(&mut self, here: bool, alone: bool, now: u32) {
+        let out = here && alone && self.pin.is_some() && !self.inside;
+        let stayed = out && now.wrapping_sub(*self.stayed.get_or_insert(now)) >= STAYED;
+        if !out { self.stayed = None; }
+        if (here && !self.was_here && self.pin.is_some()) || stayed { self.put(self.pin.clone(), true); }
         self.was_here = here;
     }
 }
@@ -90,8 +100,8 @@ pub fn leave() {
     lock.put(pin, false);
 }
 
-pub fn here(here: bool) {
-    lock().here(here);
+pub fn here(here: bool, alone: bool, now: u32) {
+    lock().here(here, alone, now);
 }
 
 #[cfg(test)]
@@ -101,17 +111,35 @@ mod tests {
     #[test]
     fn arriving_closes_the_door_and_leaving_with_the_pin_opens_it() {
         let mut lock = Lock::NEW;
-        lock.here(true);
+        lock.here(true, true, 0);
+        lock.here(true, true, 5000);
         assert!(!lock.inside, "no PIN, no lock");
-        lock.here(false);
+        lock.here(false, true, 5000);
         lock.put(Some("1234".into()), false);
-        lock.here(true);
+        lock.here(true, true, 5000);
         assert!(lock.inside);
         lock.put(lock.pin.clone(), false);
-        lock.here(true);
+        lock.here(true, true, 5016);
         assert!(!lock.inside, "the page is still up for the frames it takes to leave");
-        lock.here(false);
-        lock.here(true);
+        lock.here(false, true, 5032);
+        lock.here(true, true, 5048);
+        assert!(lock.inside);
+    }
+
+    #[test]
+    fn a_menu_opened_with_the_pin_closes_the_door_behind_it() {
+        let mut lock = Lock::NEW;
+        lock.put(Some("1234".into()), false);
+        lock.was_here = true;
+        lock.here(true, true, 0);
+        lock.here(true, false, 16);
+        lock.here(true, false, 60_000);
+        assert!(!lock.inside, "open for as long as the menu is");
+        lock.here(true, true, 60_016);
+        lock.here(true, false, 60_100);
+        lock.here(true, true, 60_600);
+        assert!(!lock.inside, "from the menu to Settings is not staying");
+        lock.here(true, true, 60_600 + STAYED);
         assert!(lock.inside);
     }
 

@@ -2215,7 +2215,7 @@ pub(crate) fn delete_all_local_data(meta: &mut plx_data::stores::metadata::Metad
         plx_base::paths::obsolete_last_place_candidates()
             .into_iter()
             .chain(plx_base::paths::telemetry_candidates())
-            .chain(super::bridge::reflex::kids::forget_names())
+            .chain(super::bridge::reflex::kids::forget())
             .chain(plx_base::paths::telemetry_spool_candidates())
             .chain(plx_base::paths::telemetry_crashmark_candidates())
             .chain(plx_base::paths::telemetry_session_candidates())

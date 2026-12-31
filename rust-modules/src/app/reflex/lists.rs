@@ -11,6 +11,10 @@ use plx_screens::registry::AppArg;
 use plx_ui::dispatch::Dispatcher;
 use plx_ui::reflex::OwnTab;
 
+pub(super) fn file() -> std::path::PathBuf {
+    plx_base::paths::persistent_state_root().join("reflex-lists.json")
+}
+
 /// The servers with a favourite film or show library, in the directory's order.
 fn servers(directory: DirectoryView<'_>, keys: &ClientKeys) -> Vec<Server> {
     let clients = KeyedClients::new(keys, plx_plex::plex::client_for);
@@ -34,7 +38,7 @@ impl Bridge<'_> {
         let retained = &mut *self.retained;
         let (keys, directory) = (&retained.client_keys, retained.directory.view());
         let (moved, job) = retained.reflex.lists.pump(open, now,
-            || plx_base::paths::persistent_state_root().join("reflex-lists.json"),
+            file,
             || Self::watchlist_input().auth().cloned(), || servers(directory, keys));
         if moved {
             self.stores.hubs.relist();

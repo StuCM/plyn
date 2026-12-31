@@ -98,7 +98,7 @@ fn a_read_is_kept_for_a_day_and_a_restart_asks_nobody() {
     let file = || dir.0.clone();
     let from = lists(vec![list("trending", vec![film(1)])]);
     let saved = read(from, std::slice::from_ref(&one), |_, _| Some(vec![meta("1", &film(1), 1)]));
-    Job { work: Work::Load, file: file(), mail: Mailbox::default() }.save(&saved);
+    Job { work: Work::Load, file: file(), mail: Mailbox::default(), erased: ERASED.load(Relaxed) }.save(&saved);
 
     let mut held = Lists::default();
     assert!(held.pump(false, 0, || panic!(), || panic!(), || panic!()).1.is_none(), "neither page is up");
@@ -124,7 +124,7 @@ fn a_read_is_kept_for_a_day_and_a_restart_asks_nobody() {
 
     // yesterday's are shown while they are read again, last week's are not
     for (age, rows_left) in [(DAY + 5, 1), (STALE + 5, 0)] {
-        Job { work: Work::Load, file: file(), mail: Mailbox::default() }.save(&Saved { at: unix() - age, ..saved.clone() });
+        Job { work: Work::Load, file: file(), mail: Mailbox::default(), erased: ERASED.load(Relaxed) }.save(&Saved { at: unix() - age, ..saved.clone() });
         let mut held = Lists::default();
         held.pump(true, 0, file, auth, || vec![one.clone()]).1.unwrap().run();
         held.pump(true, 1, file, auth, || vec![one.clone()]);
@@ -142,6 +142,17 @@ fn a_read_is_kept_for_a_day_and_a_restart_asks_nobody() {
     assert_eq!(report().trouble, [Trouble::SignedOut]);
     show_for_test(Vec::new(), Report::default());
     reset_servers_for_test();
+}
+
+#[test]
+fn a_read_from_before_everything_was_deleted_writes_nothing() {
+    let file = Dir::new("erased");
+    let job = |erased| Job { work: Work::Load, file: file.0.clone(), mail: Mailbox::default(), erased };
+    let saved = Saved { who: String::new(), at: unix(), lists: lists(Vec::new()), held: Vec::new() };
+    job(ERASED.load(Relaxed).wrapping_sub(1)).save(&saved);
+    assert!(!file.0.exists());
+    job(ERASED.load(Relaxed)).save(&saved);
+    assert!(file.0.exists());
 }
 
 #[test]
