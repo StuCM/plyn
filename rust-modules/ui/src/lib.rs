@@ -73,6 +73,7 @@ pub mod input; // RESTRUCTURE (spec §2.2): the Input machine — owner of the p
 #[cfg(feature = "threadcheck")]
 pub mod runtime_warning;
 pub mod label;
+pub mod reflex; // Reflex: the pages this fork adds to the strip
 pub mod linked_heading; // linked shelf-entry control: shared entry/heading geometry, focus and hits
 pub mod master_detail; // RESTRUCTURE (spec §10): reusable two-region focus/return/follow policy
 // Library is owned by screens::library; its legacy state/focus model is retired.

@@ -197,8 +197,7 @@ pub(crate) struct AppViews<'a> {
     pub(crate) listing: plx_data::stores::browse::ListingView<'a>,
     pub(crate) directory: plx_data::stores::browse::DirectoryView<'a>,
     pub(crate) section_hubs: plx_data::stores::browse::HubsView<'a>,
-    /// Reflex: the Kids page's rows.
-    pub(crate) kids: &'a plx_data::kids::Kids,
+    pub(crate) reflex: &'a reflex::Held,
     pub(crate) search: plx_data::search::view::SearchView<'a>,
     pub(crate) person: plx_data::person::PersonView<'a>,
     pub(crate) collection: plx_data::collection::CollectionView<'a>,
@@ -248,7 +247,7 @@ impl Bridge<'_> {
     /// player of its own passes.
     pub(crate) fn views_with<'a>(&'a self, session: &'a plx_media::route::PlaybackSession) -> AppViews<'a> {
         AppViews { inputs: &self.retained.screen_inputs, native_preview_available: self.retained.live_screen_inputs, clock: &self.retained.clock_facts, marker_prefs: self.retained.marker_prefs, auth: self.session.read(), hubs: self.retained.hubs.view(), listing: self.retained.listing.view(),
-            directory: self.retained.directory.view(), section_hubs: self.retained.section_hubs.view(), kids: &self.retained.kids,
+            directory: self.retained.directory.view(), section_hubs: self.retained.section_hubs.view(), reflex: &self.retained.reflex,
             search: self.retained.search.view(), metadata: self.stores.metadata_view(),
             person: self.stores.person_view(), collection: self.stores.collection_view(), livetv: self.stores.livetv_view(), subtitle_search: self.stores.subtitle_search_view(), session,
             transport_paused: self.retained.transport_paused,
@@ -389,10 +388,7 @@ impl plx_screens::registry::LibraryLike for AppHost {
     fn listing<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::ListingView<'a> { cx.views.listing }
     fn directory<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::DirectoryView<'a> { cx.views.directory }
     fn section_hubs<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::HubsView<'a> {
-        match plx_data::kids::asking() {
-            Some(tab) => cx.views.kids.snapshot(tab).view(),
-            None => cx.views.section_hubs,
-        }
+        reflex::section_hubs(&cx.views).unwrap_or(cx.views.section_hubs)
     }
     fn collections_count(cx: &Cx<'_, Self>, section: usize) -> Option<Result<u32, plx_screens::registry::Forbidden>> {
         super::collections_probe::count(cx.views.directory, section, cx.tick.ms)
@@ -700,8 +696,6 @@ pub(crate) struct Bridge<'a> {
 type CatalogKey = (u64, String, String, Vec<plx_plex::plex::session::CachedServerCatalog>);
 
 pub(crate) struct BridgeRetained {
-    /// Reflex: the Kids page's rows and their reads (`kids.rs`).
-    pub(super) kids: plx_data::kids::Kids,
     /// A foreground idle presentation covers the page for this turn only.
     pub(super) page_covered: bool,
     #[cfg(feature = "devtriggers")]
@@ -758,7 +752,7 @@ pub(crate) struct BridgeRetained {
     /// The registry's answer for every server slot, refilled in place immediately before each step
     /// that decides from it (`adapters::stores::refill_client_keys`), in the same call. ONE value
     /// kept for the life of the Bridge, so a pump that runs every frame allocates nothing for it.
-    pub(super) client_keys: plx_plex::plex::ClientKeys,
+    client_keys: plx_plex::plex::ClientKeys,
     store_session: StoreSessionCapture,
     person_capture: PersonCapture,
     pending_person_open: Option<PendingPersonOpen>,
@@ -807,10 +801,11 @@ pub(crate) struct BridgeRetained {
     /// on its own assertion. `Split::measure` is `&dyn Measure` already, so erasing it here costs
     /// the app nothing and buys [`Bridge::for_test`].
     measure: plx_ui::rec::Measurements,
-    pub(super) hubs: plx_data::pms::HubsSnapshot,
+    hubs: plx_data::pms::HubsSnapshot,
     listing: plx_data::stores::browse::ListingSnapshot,
-    pub(super) directory: plx_data::stores::browse::DirectorySnapshot,
+    directory: plx_data::stores::browse::DirectorySnapshot,
     section_hubs: plx_data::stores::browse::HubsSnapshot,
+    reflex: reflex::Held,
     search: plx_data::stores::search::SearchSnapshot,
     chrome: super::chrome::ChromeSnapshot,
     chrome_selection: u32,
@@ -978,7 +973,7 @@ impl BridgeRetained {
         AppViews { inputs: &self.screen_inputs, native_preview_available: self.live_screen_inputs,
             clock: &self.clock_facts, marker_prefs: self.marker_prefs, auth: auth.read(),
             hubs: self.hubs.view(), listing: self.listing.view(), directory: self.directory.view(),
-            section_hubs: self.section_hubs.view(), kids: &self.kids, search: self.search.view(),
+            section_hubs: self.section_hubs.view(), reflex: &self.reflex, search: self.search.view(),
             metadata: stores.metadata_view(), person: stores.person_view(), collection: stores.collection_view(),
             subtitle_search: stores.subtitle_search_view(), livetv: stores.livetv_view(), session: &self.playback,
             transport_paused: self.transport_paused, today: self.today, wall: self.wall(), instant: self.instant(), beneath: None }
@@ -1221,7 +1216,7 @@ impl BridgeRetained {
             hubs: reads.hubs,
             listing: reads.listing,
             directory: reads.directory,
-            section_hubs: reads.section_hubs, kids: Default::default(),
+            section_hubs: reads.section_hubs, reflex: Default::default(),
             search: reads.search,
             chrome: super::chrome::ChromeSnapshot::default(),
             chrome_selection: 0,
@@ -1394,7 +1389,7 @@ impl Bridge<'_> {
         -> Option<(plx_data::pms::PmsMovie, plx_ui::popover::Opener)> {
         // The grid and the two pages its header pushes (Collections, Recommended) are all the
         // library screen: a card pressed on any of them is read from the same place.
-        let e = d.nav.entry(entry).filter(|e| e.arg.is_library_family() || e.arg == AppArg::Kids)?;
+        let e = d.nav.entry(entry).filter(|e| e.arg.is_library_family() || matches!(e.arg, AppArg::Reflex(_)))?;
         let screen = &e.inst.as_ref()?.screen;
         let parts = CxParts { tick: Tick::default(), press: Default::default(),
             focus: plx_machine::machine::FocusRead { current: focus , ..Default::default() }, owner: InputOwner::Entry(entry),
@@ -1867,8 +1862,7 @@ impl Bridge<'_> {
                 AppArg::Search => plx_ui::widgets::TAB_KEY_SEARCH,
                 AppArg::Watchlist => plx_ui::widgets::TAB_KEY_WATCHLIST,
                 AppArg::LiveTv if live_tv => plx_ui::widgets::TAB_KEY_LIVETV,
-                AppArg::Discover => plx_ui::widgets::TAB_KEY_DISCOVER,
-                AppArg::Kids => plx_ui::widgets::TAB_KEY_KIDS,
+                AppArg::Reflex(tab) => tab.key(),
                 _ => plx_screens::home::STRIP_HOME_ELEM,
             });
             if let Some(io) = &self.retained.home_io {
@@ -3564,7 +3558,7 @@ impl Bridge<'_> {
             let publication = self.session.publication();
             let cx = parts.cx::<AppHost>(AppViews { inputs: &self.retained.screen_inputs, native_preview_available: self.retained.live_screen_inputs, clock: &self.retained.clock_facts, marker_prefs: self.retained.marker_prefs, auth: publication.read(),
                 hubs: self.retained.hubs.view(), listing: self.retained.listing.view(), directory: self.retained.directory.view(),
-                section_hubs: self.retained.section_hubs.view(), kids: &self.retained.kids, search: self.retained.search.view(), metadata: self.stores.metadata_view(), person: self.stores.person_view(), collection: self.stores.collection_view(), livetv: self.stores.livetv_view(), subtitle_search: self.stores.subtitle_search_view(), session: &self.retained.playback,
+                section_hubs: self.retained.section_hubs.view(), reflex: &self.retained.reflex, search: self.retained.search.view(), metadata: self.stores.metadata_view(), person: self.stores.person_view(), collection: self.stores.collection_view(), livetv: self.stores.livetv_view(), subtitle_search: self.stores.subtitle_search_view(), session: &self.retained.playback,
                 transport_paused: self.retained.transport_paused,
                 today: self.retained.today, wall: self.retained.wall(), instant: self.retained.instant(), beneath: None,
             }, &self.retained.measure);
@@ -4412,7 +4406,7 @@ impl Bridge<'_> {
                 listing: retained.listing.view(),
                 directory: retained.directory.view(),
                 section_hubs: retained.section_hubs.view(),
-                kids: &retained.kids,
+                reflex: &retained.reflex,
                 search: retained.search.view(),
                 metadata: stores.metadata_view(),
                 person: stores.person_view(),
@@ -6247,8 +6241,7 @@ fn pill_of_arg(arg: &AppArg, directory: plx_data::stores::browse::DirectoryView<
         AppArg::Search => pill_of(directory, live_tv, Pill::Search),
         AppArg::Watchlist => pill_of(directory, live_tv, Pill::Watchlist),
         AppArg::LiveTv => pill_of(directory, live_tv, Pill::LiveTv),
-        AppArg::Discover => pill_of(directory, live_tv, Pill::Discover),
-        AppArg::Kids => pill_of(directory, live_tv, Pill::Kids),
+        AppArg::Reflex(tab) => pill_of(directory, live_tv, Pill::Reflex(*tab)),
         // The grid and the two pages its header pushes (Collections, Recommended) are all the
         // library's: they select its type's pill, the pill they were opened from.
         arg if arg.is_library_family() => {
@@ -6338,8 +6331,7 @@ pub(crate) fn nav_tab(
         HomeTab::Search => AppArg::Search,
         HomeTab::Watchlist => AppArg::Watchlist,
         HomeTab::LiveTv => AppArg::LiveTv,
-        HomeTab::Discover => AppArg::Discover,
-        HomeTab::Kids => AppArg::Kids,
+        HomeTab::Reflex(tab) => AppArg::Reflex(tab),
     };
     nav_peer(d, arg, ret);
 }
@@ -7224,9 +7216,8 @@ mod collection_crumb_route_tests;
 #[path = "library_route_tests.rs"]
 mod library_route_tests;
 
-#[cfg(test)]
-#[path = "own_tabs_tests.rs"]
-mod own_tabs_tests;
+#[path = "reflex.rs"]
+pub(crate) mod reflex;
 
 #[cfg(test)]
 #[path = "watchlist_wiring_tests.rs"]

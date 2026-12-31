@@ -297,9 +297,9 @@ def _selftest() -> int:
           and 'Some("nightly") => STABLE_PORT + 2,' in cap,
           "capture port: Makefile APPPORT and capture::default_port agree "
           "(stable, debug=+1, nightly=+2)")
-    check(len(FLAVORS) == 4,
-          "the capture-port rule names debug, nightly and reflex explicitly — a FIFTH flavour needs "
-          "a real decision in both capture.rs and the Makefile")
+    check(len(FLAVORS) == 3 + 1,
+          "the capture-port rule now names debug and nightly explicitly — a FOURTH flavour needs "
+          "a real decision in both capture.rs and the Makefile, the same way nightly just did")
     check('Some("reflex") => STABLE_PORT + 4,' in cap
           and re.search(r"(?m)^ifeq \(\$\(FLAVOR\),reflex\)\nAPPPORT\s*=\s*8914$", mk) is not None,
           "capture port: reflex is +4 in both places (+3 is the Store build's)")

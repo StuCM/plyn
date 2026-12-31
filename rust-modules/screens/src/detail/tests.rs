@@ -5781,6 +5781,9 @@ fn versioned(kind: &str, versions: usize) -> Detail {
     }
 }
 
+#[path = "own_quality_tests.rs"]
+mod own_quality_tests;
+
 /// The version for a SELECT-reporting `effects`, if the page asked the app to remember one.
 fn selected_version(effects: &[plx_machine::machine::Stamped<TestHost>]) -> Option<(ServerId, String, plx_plex::plex::MediaId)> {
     effects.iter().find_map(|effect| match &effect.fx {
@@ -6740,5 +6743,4 @@ fn draw_backdrop_keeps_hero_shade_active_over_opener_blur() {
     clear();
 }
 
-#[path = "own_quality_tests.rs"]
-mod own_quality_tests;
+

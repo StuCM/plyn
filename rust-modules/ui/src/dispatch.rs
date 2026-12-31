@@ -67,15 +67,13 @@ const STRIP_NAMES: &[(u32, &str)] = &[
     (super::widgets::TAB_KEY_CHIP, "profile"),
     (super::widgets::TAB_KEY_WATCHLIST, "watchlist"),
     (super::widgets::TAB_KEY_ROOM, "room"),
-    (super::widgets::TAB_KEY_DISCOVER, "discover"),
-    (super::widgets::TAB_KEY_KIDS, "kids"),
 ];
 
 /// The id of strip member `key` (a key at or above [`STRIP_BASE`]): `nav.<name>`, or
 /// `nav.tab.<stable_id>` for a destination `STRIP_NAMES` does not name.
 fn strip_path(key: u32) -> A11yPath {
     let nav = A11yPath::new().qualified("nav");
-    match STRIP_NAMES.iter().find(|(k, _)| *k == key) {
+    match STRIP_NAMES.iter().chain(crate::reflex::STRIP_NAMES).find(|(k, _)| *k == key) {
         Some(&(_, name)) => nav.name(name),
         None => nav.name("tab").index((key - STRIP_BASE) as usize),
     }
@@ -86,10 +84,10 @@ fn strip_path(key: u32) -> A11yPath {
 fn strip_find<E: IndexElem>(path: &A11yPath, members: &[super::containers::tabs::StripMember<E>]) -> Option<E> {
     let mut segs = path.segs();
     let key = match (segs.next(), segs.next(), segs.next()) {
-        (Some(Seg::Name(name)), None, None) => STRIP_NAMES.iter().find(|(_, n)| *n == name)?.0,
+        (Some(Seg::Name(name)), None, None) => STRIP_NAMES.iter().chain(crate::reflex::STRIP_NAMES).find(|(_, n)| *n == name)?.0,
         (Some(Seg::Name("tab")), Some(Seg::Index(id)), None) => {
             let key = STRIP_BASE.checked_add(u32::try_from(id).ok()?)?;
-            if STRIP_NAMES.iter().any(|(k, _)| *k == key) {
+            if STRIP_NAMES.iter().chain(crate::reflex::STRIP_NAMES).any(|(k, _)| *k == key) {
                 return None;
             }
             key

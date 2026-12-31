@@ -4,6 +4,7 @@
 use plx_ui::containers::tabs::StripMember;
 use plx_machine::machine::{FocusKey, Measure};
 use plx_ui::icons::Icon;
+use plx_ui::reflex::OwnTab;
 use plx_ui::fmt::Wall;
 use plx_ui::widgets::{self, ChromeRead, ClockRead, ProfileChipRead, TabFace, TabLabels, TopFocus};
 use plx_ui::widgets::room_button::{self, RoomRead, RoomRide};
@@ -14,8 +15,7 @@ pub(crate) enum Pill {
     Home,
     Section(SecKind),
     LiveTv,
-    Discover,
-    Kids,
+    Reflex(plx_ui::reflex::OwnTab),
     Watchlist,
     Search,
 }
@@ -27,8 +27,7 @@ impl Pill {
             Pill::Home => HomeTab::Home,
             Pill::Section(kind) => HomeTab::of_kind(kind),
             Pill::LiveTv => HomeTab::LiveTv,
-            Pill::Discover => HomeTab::Discover,
-            Pill::Kids => HomeTab::Kids,
+            Pill::Reflex(tab) => HomeTab::Reflex(tab),
             Pill::Watchlist => HomeTab::Watchlist,
             Pill::Search => HomeTab::Search,
         }
@@ -40,8 +39,7 @@ impl Pill {
         match tab {
             HomeTab::Home => Pill::Home,
             HomeTab::LiveTv => Pill::LiveTv,
-            HomeTab::Discover => Pill::Discover,
-            HomeTab::Kids => Pill::Kids,
+            HomeTab::Reflex(tab) => Pill::Reflex(tab),
             HomeTab::Watchlist => Pill::Watchlist,
             HomeTab::Search => Pill::Search,
             other => Pill::Section(other.section().expect("type tab names a section kind")),
@@ -59,11 +57,7 @@ fn strip_keys(directory: DirectoryView<'_>, live_tv: bool) -> Vec<u32> {
         SecKind::Show => widgets::TAB_KEY_SHOWS,
         SecKind::Video => widgets::TAB_KEY_VIDEOS,
     }));
-    if plx_appkit::own_layout::on() {
-        keys.retain(|key| *key != widgets::TAB_KEY_VIDEOS);
-        keys.extend([widgets::TAB_KEY_KIDS, widgets::TAB_KEY_DISCOVER, widgets::TAB_KEY_WATCHLIST, widgets::TAB_KEY_SEARCH]);
-        return keys;
-    }
+    if plx_appkit::own_layout::on() { return super::bridge::reflex::strip(keys); }
     if live_tv { keys.push(widgets::TAB_KEY_LIVETV); }
     keys.push(widgets::TAB_KEY_WATCHLIST);
     keys.push(widgets::TAB_KEY_SEARCH);
@@ -81,8 +75,7 @@ fn pill_in(i: usize, keys: &[u32]) -> Pill {
         Some(widgets::TAB_KEY_SHOWS) => Pill::Section(SecKind::Show),
         Some(widgets::TAB_KEY_VIDEOS) => Pill::Section(SecKind::Video),
         Some(widgets::TAB_KEY_LIVETV) => Pill::LiveTv,
-        Some(widgets::TAB_KEY_DISCOVER) => Pill::Discover,
-        Some(widgets::TAB_KEY_KIDS) => Pill::Kids,
+        Some(OwnTab::FIRST_KEY..=OwnTab::LAST_KEY) => super::bridge::reflex::pill(keys[i]),
         Some(widgets::TAB_KEY_WATCHLIST) => Pill::Watchlist,
         Some(widgets::TAB_KEY_SEARCH) => Pill::Search,
         _ => Pill::Home,
@@ -100,8 +93,7 @@ fn pill_index(pill: Pill, keys: &[u32]) -> Option<usize> {
         Pill::Section(SecKind::Show) => widgets::TAB_KEY_SHOWS,
         Pill::Section(SecKind::Video) => widgets::TAB_KEY_VIDEOS,
         Pill::LiveTv => widgets::TAB_KEY_LIVETV,
-        Pill::Discover => widgets::TAB_KEY_DISCOVER,
-        Pill::Kids => widgets::TAB_KEY_KIDS,
+        Pill::Reflex(tab) => tab.key(),
         Pill::Watchlist => widgets::TAB_KEY_WATCHLIST,
         Pill::Search => widgets::TAB_KEY_SEARCH,
     };
@@ -202,8 +194,7 @@ impl ChromeSnapshot {
                 widgets::TAB_KEY_SHOWS => TabFace::Label(plx_os::i18n::msg::browse_kind_tv_shows().into()),
                 widgets::TAB_KEY_VIDEOS => TabFace::Label(plx_os::i18n::msg::browse_kind_videos().into()),
                 widgets::TAB_KEY_LIVETV => TabFace::Label(plx_os::i18n::msg::browse_chrome_live_tv().into()),
-                widgets::TAB_KEY_DISCOVER => TabFace::Label(plx_os::i18n::msg::reflex_tab_discover().into()),
-                widgets::TAB_KEY_KIDS => TabFace::Label(plx_os::i18n::msg::reflex_tab_kids().into()),
+                OwnTab::FIRST_KEY..=OwnTab::LAST_KEY => super::bridge::reflex::face(key),
                 widgets::TAB_KEY_WATCHLIST => TabFace::Icon(Icon::Bookmark),
                 _ => TabFace::Icon(Icon::Search),
             }).collect();

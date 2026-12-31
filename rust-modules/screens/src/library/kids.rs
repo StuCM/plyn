@@ -44,7 +44,7 @@ pub struct KidsScreen {
 }
 
 impl KidsScreen {
-    pub const WORD: &'static str = "kids";
+    pub const WORD: &'static str = plx_ui::reflex::OwnTab::Kids.word();
     pub const SHAPE: &'static str = "KidsScreen{tab:u32,pad:Option<{then:u32,typed:u32}>,page:RecommendedScreen}";
 
     pub fn new(entry: EntryId, instance: InstanceId) -> Self {
@@ -111,7 +111,7 @@ impl<H: LibraryLike> Machine<H> for KidsScreen {
             if let Some(handled) = self.step_pad(ev, fx) { return handled; }
         }
         if let Some(elem) = self.pressed(ev, cx) {
-            if HomeTab::from_strip_key(elem) == Some(HomeTab::Kids) { return Handled::Yes; }
+            if HomeTab::from_strip_key(elem) == Some(HomeTab::Reflex(plx_ui::reflex::OwnTab::Kids)) { return Handled::Yes; }
             let _asking = Asking::on(self.tab);
             if let Some(listing) = tabs::listing_of(elem) {
                 if listing == Listing::All {

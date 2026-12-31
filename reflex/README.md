@@ -8,10 +8,18 @@ Please do not report Reflex's bugs to Płyń.
 ## How it stays easy to update
 
 - `main` is an exact copy of upstream. All work is on `reflex`.
-- A Reflex page is its own module, joined to upstream's by the few lines a new screen needs.
-- Upstream's files are not moved, renamed or restructured.
-- Reflex's tests are in files of their own. What Reflex changes is behind a switch that boot turns on, so
-  upstream's tests run as they are and grade upstream's behaviour.
+- Anything new is separate and only laid over upstream. An upstream file gets a call into ours, never our
+  logic. Upstream's files are not moved, renamed or restructured.
+- In an upstream file, only add: a line or a word. Theirs is not rewritten or reordered, and our `use`,
+  match arm or list entry has a line of its own.
+- Where one of their counts must rise, write their number plus ours (`20 + 1`) and keep their message.
+- Our tests and list additions sit beside upstream's, in files of ours. What Reflex changes is behind a
+  switch that boot turns on, so upstream's tests run as they are and grade upstream's behaviour.
+- New code of ours goes in `reflex.rs` or `reflex/` beside what it joins.
+- Upstream has one slot for our pages: `Reflex(OwnTab)` in `AppArg`, `HomeTab` and `Pill`. A new page is a
+  variant in `rust-modules/ui/src/reflex.rs`, its label, mount and tests in `rust-modules/screens/src/registry/reflex.rs`,
+  and its place on the bar in `rust-modules/src/app/reflex.rs`. Upstream's files gain only the new screen's
+  `mod` line in `screens/src/lib.rs` and its name on our `use` line in `registry.rs`.
 - The name goes on during the build (`reflex/brand.py`), so the committed text stays upstream's.
 
 ## What it changes so far
@@ -22,14 +30,14 @@ Please do not report Reflex's bugs to Płyń.
 | Peach accent, white outline on the focused tile | `rust-modules/ui/src/theme.rs`, `rust-modules/gfx/src/shaders/fs_img.frag` |
 | A 4K file is played as it is or refused, never converted | `rust-modules/media/src/route/four_k.rs`, switched on in `rust-modules/src/app/boot.rs` |
 | A quality per film: which file and ceiling each size plays, and what is remembered | `rust-modules/media/src/route/film_quality.rs`, `decision_film_quality.rs` |
-| Quality button on the film page | `rust-modules/appkit/src/quality_list.rs`, `screens/src/detail/hero/own_pills.rs`, `screens/src/versions_panel/quality.rs`, hooks in `screens/src/detail/hero.rs`, `detail/mod.rs`, `registry.rs`, `src/app/content.rs` |
+| Quality button on the film page | `rust-modules/appkit/src/quality_list.rs`, `screens/src/detail/hero/own_pills.rs`, `screens/src/versions_panel/quality.rs`, `src/app/reflex.rs` (`pick_size`), hooks in `screens/src/detail/hero.rs`, `detail/mod.rs`, `registry.rs`, `src/app/content.rs` |
 | *Also available* names the servers, and a row shows the best file there | `rust-modules/appkit/src/server_names.rs`, `screens/src/detail/hero/own_pills.rs`, hooks in `screens/src/alt_sources.rs`, `data/src/metadata.rs` |
-| Shorter top bar (no Videos or Live TV); a library's three pages as tabs, opening on *For you* | `rust-modules/appkit/src/own_layout.rs`, `screens/src/library/tabs.rs`, hooks in `screens/src/library/` (`header.rs`, `toolbar.rs`, `mod.rs`, `recommended.rs`), `src/app/chrome.rs`, `content.rs`, `bridge.rs`; tests in `src/app/own_tabs_tests.rs` |
+| Shorter top bar (no Videos or Live TV); a library's three pages as tabs, opening on *For you* | `rust-modules/appkit/src/own_layout.rs`, `screens/src/library/tabs.rs`, `screens/src/library/header/reflex.rs`, `library/recommended/reflex.rs`, `src/app/reflex.rs`, hooks in `screens/src/library/` (`header.rs`, `toolbar.rs`, `mod.rs`, `recommended.rs`), `src/app/chrome.rs`, `content.rs`, `bridge.rs`; tests in `src/app/reflex_tests.rs` |
 | A film or show on two servers is one entry in Continue Watching and Search; removing it from Continue Watching removes every copy | `rust-modules/data/src/one_title.rs`, hooks in `data/src/stores/deck_group.rs`, `data/src/search.rs`, `data/src/viewstate.rs` |
 | Home's own rows: *Continue watching* (films), *Your next episodes*, one *Recently added* | `rust-modules/data/src/pms/own_rows.rs`, hooks in `data/src/pms.rs` (`HubsView`, `commit`), `screens/src/home/mod.rs`, `screens/src/registry.rs` (`is_deck`), `src/app/content.rs` |
-| Kids tab: films and shows rated for children from every favourite library, by upstream's *Recommended* page | `rust-modules/data/src/kids.rs` (ratings, reads), `screens/src/library/kids.rs` (page), `src/app/kids.rs` (starts the reads), hooks in `screens/src/library/recommended.rs`, `tabs.rs`, `screens/src/registry.rs`, `src/app/bridge.rs`, `chrome.rs`, `content.rs` |
-| A PIN to leave Kids: off until set there; a restart or a link comes back to Kids; a title's page offers no others | `rust-modules/data/src/kids/lock.rs`, `screens/src/library/kids/pin.rs`, `src/app/kids.rs` (`keep_in`, `keeps_in`), hooks in `data/src/metadata.rs`, `src/app/boot.rs`, `content.rs` |
-| Discover tab (empty for now) | `rust-modules/screens/src/discover/` |
+| Kids tab: films and shows rated for children from every favourite library, by upstream's *Recommended* page | `rust-modules/data/src/kids.rs` (ratings, reads), `screens/src/library/kids.rs` (page), `src/app/reflex/kids.rs` (starts the reads), hooks in `screens/src/library/recommended.rs`, `src/app/bridge.rs`, `content.rs`, and the page slot |
+| A PIN to leave Kids: off until set there; a restart or a link comes back to Kids; a title's page offers no others | `rust-modules/data/src/kids/lock.rs`, `screens/src/library/kids/pin.rs`, `src/app/reflex/kids.rs` (`keep_in`, `keeps_in`), hooks in `data/src/metadata.rs`, `src/app/boot.rs`, `content.rs` |
+| Discover tab (empty for now) | `rust-modules/screens/src/discover/`, and the page slot |
 
 ## Building
 

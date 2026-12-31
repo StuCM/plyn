@@ -749,7 +749,7 @@ fn content_command(app: &mut ScreenCommandApp<'_, '_>, source: MachineId, reques
     let Some(entry) = app.pages.nav.entry_of_instance(instance) else { return AppCommandOutcome::RetiredSender };
     if !holds_input(app.pages, entry) { return AppCommandOutcome::Refused; }
     match request {
-            ContentReq::Push(arg) if super::kids::keeps_in(&arg) => return AppCommandOutcome::Refused,
+            ContentReq::Push(arg) if super::bridge::reflex::kids::keeps_in(&arg) => return AppCommandOutcome::Refused,
             ContentReq::Push(arg) => {
                 halt_screen_preview(app);
                 // The page's own press frame captured `ret`, so it rides the request rather than
@@ -857,14 +857,7 @@ fn content_command(app: &mut ScreenCommandApp<'_, '_>, source: MachineId, reques
             // The Select Version list's commit: remembered for the seated profile, which is what the
             // page's Play and Resume and its facts line read. It starts nothing and leaves the page.
             ContentReq::SelectVersion { sid, rk, media } => {
-                if let Some(size) = plx_appkit::quality_list::size_of(media) {
-                    let picked = app.bridge.metadata_view().current().filter(|d| d.play_rk() == rk)
-                        .and_then(|d| plx_media::route::film_rows(d).0.into_iter().filter_map(|r| r.choice()).find(|c| c.size == size));
-                    if let Some(choice) = picked {
-                        plx_media::route::choose_film_quality(sid, &rk, choice);
-                    }
-                    return AppCommandOutcome::Completed;
-                }
+                if super::bridge::reflex::pick_size(app.bridge, sid, &rk, media) { return AppCommandOutcome::Completed; }
                 plx_media::route::choose_version(sid, &rk, media);
             }
             ContentReq::CommitPreplayPick { tracks, sel, source: tracks_from } => {
@@ -968,10 +961,9 @@ fn home_command(app: &mut ScreenCommandApp<'_, '_>, source: MachineId, request: 
     use plx_machine::machine::AppCommandOutcome;
     let MachineId::Instance(instance) = source else { return AppCommandOutcome::Refused };
     let Some(entry) = app.pages.nav.entry_of_instance(instance) else { return AppCommandOutcome::RetiredSender };
-    // The strip pages that speak `HomeReq`: Live TV, and Reflex's Discover.
-    let from_peer = matches!(app.route(), AppArg::LiveTv | AppArg::Discover);
+    let from_live = matches!(app.route(), AppArg::LiveTv | AppArg::Reflex(_));
     if !holds_input(app.pages, entry) || (app.route() != AppArg::Home
-        && !(from_peer && matches!(request, HomeReq::Tab(_) | HomeReq::Account))) {
+        && !(from_live && matches!(request, HomeReq::Tab(_) | HomeReq::Account))) {
         return AppCommandOutcome::Refused;
     }
     match request {
@@ -985,10 +977,11 @@ fn home_command(app: &mut ScreenCommandApp<'_, '_>, source: MachineId, request: 
             match tab {
                 HomeTab::Home => {
                     bridge::nav_cancel(app.pages);
-                    bridge::nav_home_pill(app.pages, app.bridge, from_peer.then_some(ret));
+                    bridge::nav_home_pill(app.pages, app.bridge, from_live.then_some(ret));
                 }
-                HomeTab::LiveTv if app.route() == AppArg::LiveTv => {}
-                HomeTab::Discover if app.route() == AppArg::Discover => {}
+                HomeTab::Reflex(own) if app.route() == AppArg::Reflex(own) => {}
+                HomeTab::LiveTv if app.route() != AppArg::LiveTv => bridge::nav_tab(app.pages, app.bridge, tab, None, Some(ret)),
+                HomeTab::LiveTv if from_live => {}
                 other => bridge::nav_tab(app.pages, app.bridge, other, None, Some(ret)),
             }
         }
@@ -1225,7 +1218,7 @@ fn library_command(app: &mut ScreenCommandApp<'_, '_>, source: MachineId,
         library_publish_shelves(app.pages, app.bridge, entry, target, hidden_page, at_head);
         return AppCommandOutcome::Completed;
     }
-    if !holds_input(app.pages, entry) || !(app.route().is_library_family() || app.route() == AppArg::Kids) {
+    if !holds_input(app.pages, entry) || !(app.route().is_library_family() || matches!(app.route(), AppArg::Reflex(_))) {
         return AppCommandOutcome::Refused;
     }
     if let Some(ret) = library_navigation(app.pages, app.bridge, &request, ret) {
@@ -1324,23 +1317,13 @@ pub(crate) fn library_navigation(
     match request {
         LibraryReq::OpenListing { listing, section } => {
             use plx_screens::library::Listing;
-            // Reflex: from a tab over the grid, All uncovers the grid and another tab takes this one's place
-            let on_tab = plx_appkit::own_layout::on()
-                && matches!(pages.top_arg(), Some(AppArg::LibraryCollections { .. } | AppArg::LibraryRecommended { .. }));
-            if on_tab && *listing == Listing::All {
-                bridge::nav_pop_with_return(pages, ret);
-                return None;
-            }
+            let ret = super::bridge::reflex::open_tab(pages, *listing, *section, ret)?;
             let arg = match listing {
                 Listing::Collections => AppArg::LibraryCollections { section: *section },
                 Listing::Recommended => AppArg::LibraryRecommended { section: *section },
                 // The full grid is the page underneath: nothing pushes it.
                 Listing::All => return None,
             };
-            if on_tab {
-                pages.request_with_return(MachineId::Nav, NavOp::SelectTabWithChild { tab: AppArg::Library, child: arg }, ret);
-                return None;
-            }
             bridge::nav_push_with_return(pages, arg, ret);
         }
         LibraryReq::Account => chip_activate(pages),

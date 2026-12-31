@@ -48,7 +48,8 @@ use plx_ui::widgets::Art;
 use plx_ui::xfade::Xfade;
 use plx_ui::{on_axis, Env, Rect, Spring, View};
 
-use super::{tabs, Listing};
+use super::tabs;
+mod reflex; // Reflex: the tabs in the crumb's place, and the Kids page's greeting
 use super::identity::{KeyRegion, KeyRegistry};
 use super::row_group;
 use crate::registry::{
@@ -73,11 +74,6 @@ const STRIP: GroupId = plx_ui::containers::tabs::STRIP;
 /// group of its own (the same element the Collections page's crumb root has on the library page).
 const CRUMB_ELEM: u32 = super::toolbar::CRUMB_ROOT;
 const CRUMB_GROUP: GroupId = super::LIBRARY_GROUP;
-
-/// Is `elem` one of the header row's own stops, the crumb's root or (Reflex) a tab?
-fn header_elem(elem: u32) -> bool {
-    elem == CRUMB_ELEM || tabs::listing_of(elem).is_some()
-}
 /// The shelves' place before any row has landed: declared empty (`PageRegions::declare_pending`), so
 /// a page whose hubs are still loading can hold no seat (`PageRegions::unseat`).
 const SHELVES_GROUP: GroupId = GroupId(0x4c49_4214);
@@ -984,12 +980,7 @@ impl RecommendedScreen {
     }
 
     fn activate<H: LibraryLike>(&mut self, elem: u32, held: bool, cx: &Cx<'_, H>, fx: &mut Effects<'_, H>) -> Handled {
-        if let Some(listing) = tabs::listing_of(elem) {
-            if let Some(section) = self.section.as_ref().filter(|_| listing != Listing::Recommended).and_then(|section| u32::try_from(section.key).ok()) {
-                fx.push(Fx::App(AppFx::Library(LibraryReq::OpenListing { listing, section })));
-            }
-            return Handled::Yes;
-        }
+        if self.reflex_tab(elem, fx) { return Handled::Yes; }
         if elem == CRUMB_ELEM {
             // The crumb's root link: back to the library page below.
             fx.push(Fx::App(AppFx::Content(ContentReq::Back)));
@@ -1288,16 +1279,16 @@ impl<H: LibraryLike> Focusable<H> for RecommendedScreen {
         self.with_regions(|regions| regions.declare_pending(out));
     }
     fn group_of(&self, elem: &u32, _cx: &Cx<'_, H>) -> Option<GroupId> {
-        if header_elem(*elem) { return Some(CRUMB_GROUP); }
+        if reflex::header_elem(*elem) { return Some(CRUMB_GROUP); }
         if let Some(row) = self.shelves.iter().find(|row| row.elems.contains(elem)) { return Some(row.group); }
         self.shelves.iter().find_map(|row| row.heading.filter(|(_, e)| e == elem)).map(|(group, _)| group)
     }
     fn neighbour(&self, key: FocusKey<u32>, dir: Dir, cx: &Cx<'_, H>) -> Step<u32> {
-        if header_elem(key.elem) { return self.header_focus(&self.header(cx)).neighbour(key, dir); }
+        if reflex::header_elem(key.elem) { return self.header_focus(&self.header(cx)).neighbour(key, dir); }
         plx_ui::page_regions::row_neighbour(self.entry, &self.row_elems(self.group_of(&key.elem, cx)), key, dir)
     }
     fn place(&self, elem: &u32, cx: &Cx<'_, H>, at: At) -> Option<Placed> {
-        let rect = if header_elem(*elem) {
+        let rect = if reflex::header_elem(*elem) {
             return self.header_focus(&self.header(cx)).place(*elem, at);
         } else if let Some((row, col)) = self.cell_of(*elem) {
             if at == At::Drawn { return self.shelf_placed(row, elem, cx); }
@@ -1335,7 +1326,7 @@ impl<H: LibraryLike> Focusable<H> for RecommendedScreen {
     /// stay safe when a publication moves them. A listing position the window does not hold is no
     /// element. A card whose item the hub has not published is `loaded` false.
     fn a11y(&self, key: &u32, cx: &Cx<'_, H>) -> Option<A11y<'_>> {
-        if header_elem(*key) { return self.header(cx).a11y(*key).map(A11y::into_owned); }
+        if reflex::header_elem(*key) { return self.header(cx).a11y(*key).map(A11y::into_owned); }
         let shelf = |row: usize| A11yPath::new().name("shelf").index(row);
         if let Some((row, col)) = self.cell_of(*key) {
             return Some(ui_cards::card_a11y::<H, _>(shelf(row), &self.hub_src(row, cx), col));
@@ -1395,12 +1386,7 @@ impl RecommendedScreen {
     /// root.
     fn header<H: LibraryLike>(&self, cx: &Cx<'_, H>) -> std::rc::Rc<HeaderRow> {
         self.header_row.get(self.header_key(cx), || {
-            if tabs::on() {
-                let page = PageHeader::new(PageHeaderSpec { left: tabs::items(Listing::Recommended, self.kind), ..Default::default() }, &[], cx.measure);
-                let layout = page.layout(SCR_W, cx.measure);
-                let stops = tabs::elems().into_iter().enumerate().map(|(i, elem)| (elem, i)).collect();
-                return HeaderRow::new(page, layout, stops);
-            }
+            if tabs::on() { return reflex::header(self.kind, cx.measure); }
             let crumb = Crumb::new(
                 super::collections_page::root_label(Self::library_title(cx), self.kind),
                 plx_os::i18n::msg::library_header_recommended());
@@ -1432,11 +1418,6 @@ impl RecommendedScreen {
     pub(super) fn draw_title<H: LibraryLike>(&self, f: &DrawFrame<'_, '_, H>) {
         self.header(f.cx).draw(f.painter.alpha(f.page_alpha), self.scroll.pos, &self.header_capsules,
             self.header_pop.scale_with(0, f.press), None);
-    }
-
-    /// Reflex: a line at the right end of the title row, moving with it (the Kids page's greeting).
-    pub(super) fn draw_beside_title<H: LibraryLike>(&self, f: &DrawFrame<'_, '_, H>, text: &std::ffi::CStr, ink: [f32; 4]) {
-        f.painter.alpha(f.page_alpha).text(text.as_ptr(), SCR_W - MARGIN_X, CONTENT_TOP - self.scroll.pos, 44, ink, 2, 1);
     }
 
     fn library_title<'a, H: LibraryLike>(cx: &Cx<'a, H>) -> &'a str {

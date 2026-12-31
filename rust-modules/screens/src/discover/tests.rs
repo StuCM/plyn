@@ -4,7 +4,7 @@ use plx_machine::machine::{
 };
 use plx_ui::fixture::FixtureMeasure;
 use plx_ui::screen::ScreenArg;
-use plx_ui::widgets::{TAB_KEY_CHIP, TAB_KEY_DISCOVER, TAB_KEY_HOME, TAB_KEY_ROOM, TAB_KEY_WATCHLIST};
+use plx_ui::widgets::{TAB_KEY_CHIP, TAB_KEY_HOME, TAB_KEY_ROOM, TAB_KEY_WATCHLIST};
 
 const ENTRY: EntryId = EntryId(7);
 
@@ -93,7 +93,7 @@ fn strip_presses_leave_for_the_other_tabs_and_the_account() {
 
 #[test]
 fn its_own_pill_is_taken_and_goes_nowhere() {
-    let (handled, out) = step(Some(TAB_KEY_DISCOVER), &ScreenEvent::Activate(TAB_KEY_DISCOVER));
+    let (handled, out) = step(Some(OwnTab::Discover.key()), &ScreenEvent::Activate(OwnTab::Discover.key()));
     assert!(matches!(handled, Handled::Yes));
     assert!(home_requests(&out).is_empty());
 }
@@ -105,6 +105,6 @@ fn back_selects_home() {
         source: Source::Script,
         kind: InputKind::Key { key: Key::Back, sym: 0, wcode: 0, edge: Edge::Down, at_edge: false },
     });
-    let (_, out) = step(Some(TAB_KEY_DISCOVER), &back);
+    let (_, out) = step(Some(OwnTab::Discover.key()), &back);
     assert!(home_requests(&out) == [&HomeReq::Tab(HomeTab::Home)]);
 }

@@ -17,6 +17,7 @@
 use super::*;
 use plx_machine::machine::Measure;
 use plx_ui::page_header::{self, item, HeaderFocus, HeaderItem, HeaderRow, MoreOpener, NameSlot, NamesIn, PageHeader, PageHeaderSpec, Slot};
+mod reflex; // Reflex: the tabs in the names' place
 
 /// What the read-out's filtered count was taken under: the library listing (the key `unfiltered`
 /// carries) and the filter terms in force. A count is only ever shown for the key it was counted under.
@@ -294,7 +295,7 @@ impl LibraryScreen {
         // of the things it is made of changed.
         let key = self.header_key(cx);
         if self.header.is_current(key) { return; }
-        let row = if tabs::on() { self.tabs_header(cx) } else if self.listing == Listing::Collections { self.collections_header(cx) } else { self.names_header(cx) };
+        let row = if tabs::on() { self.reflex_header(cx) } else if self.listing == Listing::Collections { self.collections_header(cx) } else { self.names_header(cx) };
         if let Some(old) = self.header.row() {
             // The same library's row changing fades what comes and goes; a row for ANOTHER library
             // is the new page's own, and shows nothing of the one left (see `HeaderSwap::begin_switch`).
@@ -303,37 +304,6 @@ impl LibraryScreen {
         }
         self.header_of = of;
         self.header.install(key, row);
-    }
-
-    /// Reflex: the row of either page as tabs, then the library's name when there are others, then Sort.
-    fn tabs_header<H: LibraryLike>(&mut self, cx: &Cx<'_, H>) -> HeaderRow {
-        self.libraries.clear();
-        self.folded.clear();
-        let mut right = Vec::new();
-        let sort = self.sort_value(cx);
-        if self.listing == Listing::Collections {
-            let declared = if self.listed == plx_data::browse::LibraryType::Collections { H::listing(cx).sorts().len() } else { 0 };
-            self.collections_sort = super::collections_page::sort_visible(declared);
-            if self.collections_sort { right.push(HeaderItem::sort_control(plx_os::i18n::msg::browse_library_sort(), sort)); }
-        } else {
-            if let Some(readout) = self.filtered_readout(cx) {
-                right.push(HeaderItem { label: readout, readout: true, ..Default::default() });
-            }
-            let directory = H::directory(cx);
-            if let Some(view) = self.view_section(cx) {
-                let kind = directory.sections()[view].kind;
-                self.folded = directory.favorite_sections_for(view).filter(|(_, section)| section.kind == kind)
-                    .filter_map(|(index, _)| u32::try_from(index).ok()).collect();
-                if self.folded.len() > 1 {
-                    right.push(tabs::library_control(self.library_label(view, cx)));
-                    right.push(divider());
-                }
-            }
-            right.push(HeaderItem::sort_control(plx_os::i18n::msg::library_header_sort_filter(), sort));
-        }
-        let page = PageHeader::new(PageHeaderSpec { left: tabs::items(self.listing, self.kind), right, ..Default::default() }, &[], cx.measure);
-        let layout = page.layout(SCR_W, cx.measure);
-        self.header_row(page, layout)
     }
 
     /// The row of the Library page itself: the library names that fit, then the controls.

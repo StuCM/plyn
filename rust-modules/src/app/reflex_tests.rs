@@ -1,6 +1,7 @@
 //! Reflex: a library's three pages as tabs, walked by keys on the shared route rig ([`World`]).
-use super::test_support::*;
-use super::*;
+use super::super::test_support::*;
+use super::super::*;
+use plx_ui::reflex::OwnTab;
 use plx_screens::library::{LibraryScreen, RecommendedScreen};
 
 /// The page on top and the header tab focus is on, by element.
@@ -42,9 +43,9 @@ impl Drop for Off {
 }
 
 fn movies(w: &mut World) {
-    super::show_page(&mut w.d, AppArg::Home);
+    show_page(&mut w.d, AppArg::Home);
     w.frames(40);
-    super::nav_tab(&mut w.d, &mut w.bridge.bridge(), HomeTab::Movies, None, None);
+    nav_tab(&mut w.d, &mut w.bridge.bridge(), HomeTab::Movies, None, None);
     w.frames(90);
 }
 
@@ -104,7 +105,7 @@ fn the_top_bar_holds_only_its_own_destinations() {
     let base = plx_ui::dispatch::STRIP_BASE;
     let strip: Vec<u32> = w.d.nav.tabs.strip.iter().map(|member| member.elem).collect();
     assert_eq!(strip, vec![base + 4, base, plx_ui::widgets::TAB_KEY_MOVIES, plx_ui::widgets::TAB_KEY_SHOWS,
-        plx_ui::widgets::TAB_KEY_KIDS, plx_ui::widgets::TAB_KEY_DISCOVER,
+        OwnTab::Kids.key(), OwnTab::Discover.key(),
         plx_ui::widgets::TAB_KEY_WATCHLIST, base + 3]);
 }
 
@@ -120,11 +121,30 @@ fn a_child_kept_in_is_brought_back_to_kids() {
     let mut w = World::new("own-kids-lock");
     lock::load(Some(br#"{"pin":"1234","inside":true}"#));
     movies(&mut w);
-    assert!(matches!(w.d.top_arg(), Some(AppArg::Kids)));
+    assert!(matches!(w.d.top_arg(), Some(AppArg::Reflex(OwnTab::Kids))));
     lock::leave();
     movies(&mut w);
     assert_eq!(at(&w).0, "for you", "out with the PIN is out");
-    super::nav_select_tab(&mut w.d, AppArg::Kids);
+    nav_select_tab(&mut w.d, AppArg::Reflex(OwnTab::Kids));
     w.frames(60);
     assert!(lock::holds(), "and coming back closes it again");
+}
+
+/// Upstream grades its own bar pages for this over `every_route()`: ours are held to it here.
+#[test]
+fn each_page_of_ours_publishes_the_strip_and_owns_the_pointer() {
+    use plx_machine::machine::Tick;
+    let _guard = plx_base::testlock::serial();
+    let _off = Off;
+    plx_appkit::own_layout::show(true);
+    for tab in OwnTab::ALL {
+        let mut d = Dispatcher::<AppHost>::new();
+        let mut owner = crate::app::runtime_owners::Harness::new(|| 0);
+        let mut rig = owner.bridge();
+        let at = |n: u32| Tick { ms: n * 16, dt_us: 16_667 };
+        super::super::test_support::frame(&mut d, &mut rig, AppArg::Reflex(tab), at(0), vec![]);
+        for n in 1..4 { super::super::frame(&mut d, &mut rig, at(n), vec![]); }
+        assert!(wears_tab_bar(&AppArg::Reflex(tab)) && owns_input(&d), "{tab:?}");
+        assert_eq!(d.nav.tabs.strip_selected, Some(tab.key()), "{tab:?}: its own pill is the lit one");
+    }
 }

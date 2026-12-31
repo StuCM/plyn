@@ -1308,13 +1308,7 @@ fn grid_library_search_heroidx_arm(app: &mut App, _fr: &mut Frame) {
         if plx_base::devtrig::flag("watchlist") {
             crate::app::bridge::nav_select_tab(&mut app.pages, AppArg::Watchlist);
         }
-        // `/tmp/plxnative-discover-page` — boot straight onto Reflex's Discover page.
-        if plx_base::devtrig::flag("kids-page") {
-            crate::app::bridge::nav_select_tab(&mut app.pages, AppArg::Kids);
-        }
-        if plx_base::devtrig::flag("discover-page") {
-            crate::app::bridge::nav_select_tab(&mut app.pages, AppArg::Discover);
-        }
+        crate::app::bridge::reflex::boot_page(&mut app.pages);
         // `/tmp/plxnative-catalog=<24 hex>` — boot straight onto the catalog page of that title (a
         // `ContentArg::Catalog` push over Home, as a Watchlist tile's OK opens it). The page reads
         // the discover host like the Watchlist page, so pair it with `plxnative-discover=<mock

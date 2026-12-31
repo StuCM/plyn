@@ -12,6 +12,7 @@ use plx_ui::screen::{
     At, Dir, DrawFrame, FocusSource, Focusable, GroupSpec, HitSource, Placed, RenderStrategy, Screen,
     ScreenEvent, Step,
 };
+use plx_ui::reflex::OwnTab;
 use plx_ui::theme;
 use plx_ui::widgets::{StatusKind, StatusOverlay};
 use plx_ui::Rect;
@@ -24,7 +25,7 @@ pub struct DiscoverScreen {
 
 impl DiscoverScreen {
     /// The heartbeat word, byte-identical to the route word.
-    pub const WORD: &'static str = "discover";
+    pub const WORD: &'static str = OwnTab::Discover.word();
     pub const SHAPE: &'static str = "DiscoverScreen{entry:u32}";
 
     pub fn new(entry: EntryId) -> Self {
@@ -44,7 +45,7 @@ impl DiscoverScreen {
             return Handled::Yes;
         }
         match HomeTab::from_strip_key(elem) {
-            Some(HomeTab::Discover) => {}
+            Some(HomeTab::Reflex(OwnTab::Discover)) => {}
             Some(tab) => Self::route(HomeReq::Tab(tab), fx),
             None if elem == plx_ui::widgets::TAB_KEY_CHIP => Self::route(HomeReq::Account, fx),
             None => return Handled::No,
@@ -101,7 +102,7 @@ impl<H: AppLike> Focusable<H> for DiscoverScreen {
         want
     }
     fn seat(&self, _: GroupId, _: Placed, _: &Cx<'_, H>) -> FocusKey<u32> {
-        FocusKey { entry: self.entry, elem: plx_ui::widgets::TAB_KEY_DISCOVER }
+        FocusKey { entry: self.entry, elem: OwnTab::Discover.key() }
     }
 }
 
