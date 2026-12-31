@@ -28,7 +28,7 @@ impl LibraryScreen {
             }
             right.push(HeaderItem::sort_control(plx_os::i18n::msg::library_header_sort_filter(), sort));
         }
-        let page = PageHeader::new(PageHeaderSpec { left: tabs::items(self.listing, self.kind), right, ..Default::default() }, &[], cx.measure);
+        let page = PageHeader::new(PageHeaderSpec { left: tabs::items(self.listing), right, ..Default::default() }, &[], cx.measure);
         let layout = page.layout(SCR_W, cx.measure);
         self.header_row(page, layout)
     }

@@ -53,7 +53,7 @@ pub(in crate::app) fn pick_size(bridge: &mut Bridge<'_>, sid: ServerId, rk: &str
     true
 }
 
-/// A library's tab pressed on a page over the grid: All uncovers the grid, another tab takes the page's
+/// A library's tab pressed on a page over the grid: Browse uncovers the grid, another tab takes the page's
 /// place. Gives `ret` back when the press is upstream's to answer.
 pub(in crate::app) fn open_tab(
     d: &mut Dispatcher<AppHost>, listing: Listing, section: u32, ret: Return,

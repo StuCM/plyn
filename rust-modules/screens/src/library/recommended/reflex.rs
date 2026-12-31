@@ -7,8 +7,8 @@ pub(super) fn header_elem(elem: u32) -> bool {
     elem == CRUMB_ELEM || tabs::listing_of(elem).is_some()
 }
 
-pub(super) fn header(kind: SecKind, measure: &dyn plx_machine::machine::Measure) -> HeaderRow {
-    let page = PageHeader::new(PageHeaderSpec { left: tabs::items(Listing::Recommended, kind), ..Default::default() }, &[], measure);
+pub(super) fn header(measure: &dyn plx_machine::machine::Measure) -> HeaderRow {
+    let page = PageHeader::new(PageHeaderSpec { left: tabs::items(Listing::Recommended), ..Default::default() }, &[], measure);
     let layout = page.layout(SCR_W, measure);
     let stops = tabs::elems().into_iter().enumerate().map(|(i, elem)| (elem, i)).collect();
     HeaderRow::new(page, layout, stops)

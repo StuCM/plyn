@@ -8,9 +8,9 @@ use plx_screens::library::{LibraryScreen, RecommendedScreen};
 fn at(w: &World) -> (&'static str, u32) {
     let any = w.focused_screen().and_then(|screen| screen.as_any());
     let page = match w.d.top_arg() {
-        Some(AppArg::LibraryRecommended { .. }) => "for you",
+        Some(AppArg::LibraryRecommended { .. }) => "recommended",
         Some(AppArg::LibraryCollections { .. }) => "collections",
-        Some(AppArg::Library) => "all",
+        Some(AppArg::Library) => "browse",
         Some(AppArg::Home) => "home",
         _ => "other",
     };
@@ -27,15 +27,15 @@ fn press(w: &mut World, keys: &[Key]) {
 
 fn climb(w: &mut World) {
     for _ in 0..4 {
-        if matches!(w.elem(), Some(FOR_YOU | COLLECTIONS | ALL)) { return; }
+        if matches!(w.elem(), Some(RECOMMENDED | COLLECTIONS | BROWSE)) { return; }
         press(w, &[Key::Up]);
     }
     panic!("UP never reached the tabs: {:?}", w.elem());
 }
 
 const COLLECTIONS: u32 = 8;
-const FOR_YOU: u32 = 9;
-const ALL: u32 = 12;
+const RECOMMENDED: u32 = 9;
+const BROWSE: u32 = 12;
 
 struct Off;
 impl Drop for Off {
@@ -50,27 +50,27 @@ fn movies(w: &mut World) {
 }
 
 #[test]
-fn a_library_opens_on_for_you_and_every_tab_reaches_the_other_two() {
+fn a_library_opens_on_recommended_and_every_tab_reaches_the_other_two() {
     let _off = Off;
     plx_appkit::own_layout::show(true);
     let mut w = World::new("own-tabs");
     movies(&mut w);
-    assert_eq!(at(&w).0, "for you", "nothing chosen yet");
+    assert_eq!(at(&w).0, "recommended", "nothing chosen yet");
 
     climb(&mut w);
     press(&mut w, &[Key::Left, Key::Left]);
-    assert_eq!(at(&w), ("for you", FOR_YOU));
+    assert_eq!(at(&w), ("recommended", RECOMMENDED));
     press(&mut w, &[Key::Right, Key::Ok]);
     assert_eq!(at(&w).0, "collections");
     climb(&mut w);
     press(&mut w, &[Key::Left, Key::Left, Key::Right, Key::Right, Key::Ok]);
-    assert_eq!(at(&w).0, "all");
+    assert_eq!(at(&w).0, "browse");
     climb(&mut w);
     press(&mut w, &[Key::Left, Key::Left, Key::Left, Key::Ok]);
-    assert_eq!(at(&w).0, "for you");
+    assert_eq!(at(&w).0, "recommended");
     climb(&mut w);
     press(&mut w, &[Key::Left, Key::Left, Key::Right, Key::Right, Key::Ok]);
-    assert_eq!(at(&w).0, "all", "straight from the first tab to the last");
+    assert_eq!(at(&w).0, "browse", "straight from the first tab to the last");
 }
 
 #[test]
@@ -124,7 +124,7 @@ fn a_child_kept_in_is_brought_back_to_kids() {
     assert!(matches!(w.d.top_arg(), Some(AppArg::Reflex(OwnTab::Kids))));
     lock::leave();
     movies(&mut w);
-    assert_eq!(at(&w).0, "for you", "out with the PIN is out");
+    assert_eq!(at(&w).0, "recommended", "out with the PIN is out");
     nav_select_tab(&mut w.d, AppArg::Reflex(OwnTab::Kids));
     w.frames(60);
     assert!(lock::holds(), "and coming back closes it again");

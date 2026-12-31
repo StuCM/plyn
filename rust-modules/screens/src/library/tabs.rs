@@ -1,4 +1,4 @@
-//! **Reflex: a library's three pages as tabs** ("For you", "Collections", "All films") at the left of
+//! **Reflex: a library's three pages as tabs** ("Recommended", "Collections", "Browse") at the left of
 //! the header row, in place of upstream's library names, its two places and its crumb. The pages are
 //! upstream's own: this module only says what the row holds and which page each tab is.
 use super::*;
@@ -11,7 +11,7 @@ pub(super) fn on() -> bool {
     plx_appkit::own_layout::on() || plx_data::kids::asking().is_some()
 }
 
-/// The "All films" tab. The other two wear the elements their upstream controls had.
+/// The "Browse" tab, over the whole grid. The other two wear the elements their upstream controls had.
 pub(super) const ALL: u32 = 12;
 
 const TABS: [(u32, Listing); 3] =
@@ -30,15 +30,14 @@ pub(super) fn listing_of(elem: u32) -> Option<Listing> {
     TABS.iter().find(|(e, _)| on() && *e == elem).map(|(_, listing)| *listing)
 }
 
-pub(super) fn items(current: Listing, kind: SecKind) -> Vec<HeaderItem> {
+pub(super) fn items(current: Listing) -> Vec<HeaderItem> {
     if let Some(tabs) = super::kids::tabs() { return tabs; }
     TABS.iter().map(|(_, listing)| HeaderItem {
         selected_plate: *listing == current,
-        ..item(match (listing, kind) {
-            (Listing::Recommended, _) => msg::reflex_library_for_you(),
-            (Listing::Collections, _) => msg::library_header_collections(),
-            (Listing::All, SecKind::Show) => msg::reflex_library_all_shows(),
-            (Listing::All, _) => msg::reflex_library_all_films(),
+        ..item(match listing {
+            Listing::Recommended => msg::library_header_recommended(),
+            Listing::Collections => msg::library_header_collections(),
+            Listing::All => msg::browse_livetv_browse(),
         })
     }).collect()
 }

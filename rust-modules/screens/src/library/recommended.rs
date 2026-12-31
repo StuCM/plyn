@@ -1386,7 +1386,7 @@ impl RecommendedScreen {
     /// root.
     fn header<H: LibraryLike>(&self, cx: &Cx<'_, H>) -> std::rc::Rc<HeaderRow> {
         self.header_row.get(self.header_key(cx), || {
-            if tabs::on() { return reflex::header(self.kind, cx.measure); }
+            if tabs::on() { return reflex::header(cx.measure); }
             let crumb = Crumb::new(
                 super::collections_page::root_label(Self::library_title(cx), self.kind),
                 plx_os::i18n::msg::library_header_recommended());
