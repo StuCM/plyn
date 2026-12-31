@@ -45,6 +45,18 @@ fn a_4k_film_with_only_truehd_is_refused_rather_than_converted() {
     assert!(matches!(plan.verdict, Some(PlayVerdict::Forced(ForcedFailure::Audio { .. }))), "{:?}", plan.verdict);
 }
 
+/// The only track the television can play is people talking over the film.
+#[test]
+fn a_commentary_is_not_played_in_place_of_a_4k_films_own_track() {
+    let (plan, requests) = resolve(3840, 1600, "truehd", MDE_TRANSCODE_COPY, |env| {
+        let mut talk = stream(8, "ac3", 2);
+        (talk.title, talk.selected, talk.index) = ("Director's Commentary".into(), false, 2);
+        env.cached_item.as_mut().unwrap().audio.push(talk);
+    });
+    assert!(!asked_to_convert(&plan, &requests), "{} {requests:?}", plan.url);
+    assert!(plan.url.is_empty(), "{}", plan.url);
+}
+
 #[test]
 fn a_lower_quality_never_converts_a_4k_file() {
     for quality in [Quality::P480, Quality::P1080, Quality::Auto] {

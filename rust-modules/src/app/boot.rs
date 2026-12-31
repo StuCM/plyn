@@ -650,6 +650,7 @@ pub(super) fn apply_deferred_capture(rec: &mut super::recorder::Recplay,
 pub(super) fn restore_player_preferences(session: &plx_plex::plex::session::Session, controlled: bool) {
     // Reflex: the servers are someone else's, and stop a stream that converts 4K.
     plx_media::route::never_convert_four_k(true);
+    plx_media::route::own_quality_per_film(true);
     plx_media::route::restore_install_rows(session);
     plx_media::route::restore_profile_rows(session, &plx_plex::plex::session::Seat::Unseated,
         plx_media::route::Overrides {

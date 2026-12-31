@@ -1179,7 +1179,9 @@ pub fn overlay_gain_for(source_hdr: bool, transcoding: bool, remux: bool, pick: 
 
 /// The selected ceiling. Safe from any thread; the resolve worker gets a COPY through
 /// `ResolveEnv` rather than reading this, per that struct's own rule.
-pub fn quality() -> Quality { QualityPref::live() }
+pub fn quality() -> Quality { super::film_quality_in_force().unwrap_or_else(default_quality) }
+/// The setting itself, whatever the playing film's own quality is.
+pub fn default_quality() -> Quality { QualityPref::live() }
 /// Restore the persisted preference without writing it back. The distinction matters for legacy
 /// sessions: their missing field resolves to Original but remains missing until the user makes an
 /// explicit choice, so a future Auto-ready build still cannot reinterpret that old install.

@@ -2265,6 +2265,9 @@ pub(super) fn build_stream(off: &plx_base::task::OffFrame, rk: &str, part: &str,
                 Some(item) => (Some(item), None),
                 None => match plx_data::metadata::fetch_playing_item_choosing(client, env.sid, rk, |it| {
                     let versions = plx_data::pms::versions_of(it);
+                    if let Some(id) = super::decision::film::start_of_item(it, env) {
+                        return Some(id);
+                    }
                     let picked = automatic_version(&versions, env)?;
                     if env.uri_offers.original && env.uri_preflight_port.as_ref()
                         .is_some_and(|port| port.evidence().certified.progressive_uri)

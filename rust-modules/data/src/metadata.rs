@@ -2746,7 +2746,7 @@ pub struct VersionPart {
     pub subs: Vec<Stream>,
 }
 
-fn version_parts_of(it: &plx_plex::plex::Metadata) -> Vec<VersionPart> {
+pub fn version_parts_of(it: &plx_plex::plex::Metadata) -> Vec<VersionPart> {
     it.media
         .iter()
         .filter_map(|m| {

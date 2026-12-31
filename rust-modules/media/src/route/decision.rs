@@ -41,6 +41,8 @@ pub use memory::{
 pub use memory::{confirm_uri_audio_pick, confirm_uri_sidecar_pick, confirm_uri_subtitle_pick,
     remember_accepted_source_audio, remember_accepted_source_subtitle};
 pub use memory::{choose_version, chosen_version};
+pub use memory::film::{choose_film_quality, enable as own_quality_per_film, film_quality_in_force, film_rows};
+pub(in crate::route) use memory::film;
 use memory::settle_version;
 #[cfg(any(test, feature = "test-support"))]
 pub use memory::{park_write_back_for_test, write_back_parked};
@@ -11961,6 +11963,9 @@ pub fn audio_decoded_in_app(ps: &PlaybackSession, codec: &str, channels: i64, sa
 fn persist_quality_choice(q: Quality) -> Quality {
     let q = supported_quality(q);
     crate::player::report::note_quality_selected_for(playback_trace_generation(), q);
+    if film::picked_while_playing(q) {
+        return q;
+    }
     // The picker's checkmark moves on the door's own `invalidate`, and on nothing else — a settled
     // popover presents no frames, so without it the row would still read as the old rung until the
     // next keypress. The persist is the door's FIFO read-modify-write under the session lock, so it
@@ -13061,7 +13066,7 @@ pub fn detail_played_video(d: &plx_data::metadata::Detail) -> Option<PlayedVideo
 /// follow. The one read both [`detail_played_video`] and [`detail_playback_preview`] take, so the
 /// resolution chip and the play-mode clause cannot describe two files.
 pub fn chosen_for(d: &plx_data::metadata::Detail) -> Option<plx_plex::plex::MediaId> {
-    chosen_version(item_sid(d.sid), d.play_rk())
+    chosen_version(item_sid(d.sid), d.play_rk()).or_else(|| film::start_of_page(d))
 }
 
 /// **The version a Play of `versions` starts now**, for the check mark on the Select Version list:
@@ -13727,6 +13732,7 @@ pub fn request_play(
     let version = {
         let known = meta.view().current().filter(|d| item_sid(d.sid) == sid).and_then(|d| d.versions_known(rk));
         settle_version(sid, rk, version, known)
+            .or_else(|| meta.view().current().filter(|d| item_sid(d.sid) == sid && d.play_rk() == rk).and_then(film::start_of_page))
     };
     request_play_inner(
         ps,
@@ -14256,6 +14262,7 @@ fn request_play_with_queue(
     if part.is_empty() && rk.is_empty() && request.live.is_none() {
         return false;
     }
+    film::begin(sid, rk, request.preview);
     let Some(accepted_revision) = begin_playback_request() else {
         crate::player::log(
             "playback request: route transition still owns the player; refusing overlapping resolve",

@@ -21,6 +21,9 @@ use plx_plex::plex::session::prefs::{AudioMemo, SubtitleMemo, TrackMemoryEntry};
 use plx_plex::plex::session::{SubtitleOffsetEntry, VersionChoiceEntry};
 use super::super::track_memory::{forced_only_shown, memory_show, rematch_with_names, subtitle_pick_changed};
 
+#[path = "decision_film_quality.rs"]
+pub(in crate::route) mod film;
+
 /// **Whose memory this is**: the active profile's key and the machine id of `sid`'s server, the two
 /// halves of every key of the memory door. `None` until the server is registered and has said its
 /// machine id (a blank one names no server, so nothing could be found or kept under it).
@@ -64,7 +67,7 @@ pub(super) fn remembered_subtitle_offset(sid: ServerId, rk: &str) -> Option<i64>
 /// server is not registered yet, or no profile is seated.
 pub fn chosen_version(sid: ServerId, rk: &str) -> Option<plx_plex::plex::MediaId> {
     let (profile, machine_id) = memory_scope(sid)?;
-    recall::<VersionChoiceEntry>(&profile, &(machine_id, rk.to_string())).map(|e| plx_plex::plex::MediaId(e.media_id))
+    recall::<VersionChoiceEntry>(&profile, &(machine_id, rk.to_string())).map(|e| plx_plex::plex::MediaId(e.media_id)).filter(|id| *id != film::ONLY_FILE)
 }
 
 /// Remember that `rk` on `sid`'s server plays `media` from now on (Select Version, or a playback
