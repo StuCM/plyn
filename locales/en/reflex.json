@@ -19,6 +19,16 @@
     "description": "Reflex: a Home row, the next episode of each show in progress.",
     "translate": false
   },
+  "reflex.home.trending": {
+    "value": "Trending this week",
+    "description": "Reflex: a Home row, films on Plex's Trending lists that the servers hold.",
+    "translate": false
+  },
+  "reflex.home.trending_shows": {
+    "value": "Trending shows",
+    "description": "Reflex: a Home row, shows on Plex's Trending lists that the servers hold.",
+    "translate": false
+  },
   "reflex.home.recent": {
     "value": "Recently added",
     "description": "Reflex: a Home row, the newest titles on every server.",

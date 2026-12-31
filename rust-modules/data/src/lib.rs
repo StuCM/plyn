@@ -20,6 +20,7 @@ pub mod hudpacks; // the player-HUD package store: installed packs, the selectio
 pub mod metadata; // item detail data layer (detail page): full metadata + seasons/episodes + cast + related
 pub mod kids; // Reflex: what the Kids page shows
 pub mod one_title; // Reflex: one entry per title across servers
+pub mod plex_lists; // Reflex: Plex's Discover lists, and what of them the servers hold
 pub mod person; // person/actor page data layer: the header handed in by the cast row + /library/people/{id}/media
 pub mod pms; // the Home catalog: hubs merged across every source
 pub mod sortfacts; // one name and one direction wording per sort fact, for the Library's and the Watchlist's Sort & Filter panels

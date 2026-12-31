@@ -4,6 +4,8 @@
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 
+mod reflex; // Reflex: Home's own rows made again
+
 #[derive(Clone, Debug)]
 pub enum HubsCmd {
     /// A refetch is owed (a view-state write landed, a profile settled).

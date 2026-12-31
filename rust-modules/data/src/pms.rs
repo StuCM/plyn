@@ -4175,7 +4175,7 @@ fn commit(state: &mut PmsState, build: HubBuild, live_tv_at: Option<usize>) -> c
         deck.epoch = state.deck_epoch;
     }
     let n = new_cat.len();
-    let own = own_rows::of(&new_cat, &new_hubs).map(Arc::new);
+    let own = own_rows::of(&new_cat, &new_hubs, &state.ledger).map(Arc::new);
     state.published = Some(Arc::new(HomeCatalog { items: new_cat, hubs: new_hubs, heroes: new_pool, live_tv_at, own }));
     state.catalog_gen = state.catalog_gen.wrapping_add(1);
 
