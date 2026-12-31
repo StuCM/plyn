@@ -1626,7 +1626,7 @@ impl<H: ContentLike + crate::registry::MetadataLike + PlayerLike> Focusable<H> f
             return;
         }
         let set = self.hero_set(meta);
-        let widths = hero::hero_widths(
+        let widths = hero::own_pills::widths(self.detail(meta),
             cx.measure,
             set,
             set.restart,
@@ -1895,7 +1895,7 @@ impl<H: ContentLike + crate::registry::MetadataLike + PlayerLike> Focusable<H> f
             Located::Hero(ctl) => {
                 let set = self.hero_set(meta);
                 let i = hero::index_of(set, ctl)?;
-                let widths = hero::hero_widths(
+                let widths = hero::own_pills::widths(self.detail(meta),
                     cx.measure,
                     set,
                     set.restart,
@@ -3575,7 +3575,7 @@ impl DetailScreen {
     fn draw_buttons<H: ContentLike + crate::registry::MetadataLike>(&self, p: Painter, cx: &Cx<'_, H>, y: f32, nav_page_alpha: f32, pass: ButtonPass) {
         let meta = H::metadata(cx);
         let set = self.hero_set(meta);
-        let widths = hero::hero_widths(
+        let widths = hero::own_pills::widths(self.detail(meta),
             cx.measure,
             set,
             set.restart,
@@ -3623,6 +3623,8 @@ impl DetailScreen {
             let rect = hero::hero_btn_rect_at(set, i, y, widths);
             let fill = self.ctl_pop.focus(i);
             let scale = self.ctl_pop.scale(i, cx.press);
+            if hero::own_pills::draw(self.detail(meta), cx.measure, set, ctl, |label| Button::new(label.as_ptr(), theme::size::BODY, rect)
+                .trailing_icon(hero::ALT_ICON).focus_mix(fill).palette(palette).ground(ground).scale(scale).draw(&Env::inert(), p)) { continue; }
             match ctl {
                 hero::HeroCtl::Play => Button::new(
                     hero::hero_pill_label(set.restart).as_ptr(),
@@ -3638,10 +3640,8 @@ impl DetailScreen {
                 .ground(ground)
                 .scale(scale)
                 .draw(&Env::inert(), p),
-                hero::HeroCtl::Alt | hero::HeroCtl::Version if ctl == hero::HeroCtl::Alt || set.own.quality.is_some() => {
-                    let label = set.own.quality.filter(|_| ctl == hero::HeroCtl::Version)
-                        .map_or_else(|| hero::alt_text(cx.measure, set), |size| size.c_label().into());
-                    Button::new(label.as_ptr(), theme::size::BODY, rect)
+                hero::HeroCtl::Alt => {
+                    Button::new(hero::alt_label().as_ptr(), theme::size::BODY, rect)
                         .trailing_icon(hero::ALT_ICON)
                         .focus_mix(fill)
                         .palette(palette)
@@ -4959,8 +4959,7 @@ impl DetailScreen {
         hero::HeroSet {
             delete: self.delete_allowed && self.detail(meta).and_then(hero_delete_subject).is_some(),
             play_trailer: self.detail(meta).and_then(hero::trailer_play).is_some(),
-            version: self.detail(meta).is_some_and(|d| hero_versions(d).len() >= 2),
-            own: hero::OwnPills { quality: self.detail(meta).and_then(quality_shown), server: self.detail(meta).map(|d| d.sid) },
+            version: hero::own_pills::version_shown(self.detail(meta), self.detail(meta).is_some_and(|d| hero_versions(d).len() >= 2)),
             tracks: self.detail(meta).is_some_and(|d| meta.has_preplay_tracks(d.sid, d.play_rk(), taken_version(d))),
             go_show: self.detail(meta).is_some_and(|d| hero::go_to_show_target(d).is_some()),
             restart,
@@ -5185,7 +5184,7 @@ impl DetailScreen {
                 let set = self.hero_set(meta);
                 // A control moved into the … menu has no disc: the menu's own rect is its anchor.
                 let drawn = hero::index_of(set, ctl).map(|i| {
-                    let widths = hero::hero_widths(
+                    let widths = hero::own_pills::widths(self.detail(meta),
                         cx.measure,
                         set,
                         set.restart,
@@ -5266,16 +5265,7 @@ impl DetailScreen {
     ) {
         let Some(d) = self.detail(meta) else { return };
         let rk = d.play_rk();
-        if let Some(size) = plx_appkit::quality_list::size_of(media) {
-            if plx_media::route::film_rows(d).0.iter().any(|r| r.choice().is_some_and(|c| c.size == size)) {
-                let sid = plx_media::route::item_sid(d.sid);
-                let rk = rk.to_owned();
-                self.content(fx, ContentReq::SelectVersion { sid, rk, media });
-                fx.invalidate(Provenance::Input);
-            }
-            return;
-        }
-        if !hero_versions(d).iter().any(|v| v.id == media) {
+        if !hero_versions(d).iter().any(|v| v.id == media) && !hero::own_pills::offers(d, media) {
             return;
         }
         let sid = plx_media::route::item_sid(d.sid);
@@ -5466,12 +5456,6 @@ pub(crate) fn hero_versions(d: &Detail) -> &[plx_data::pms::MediaVersion] {
     } else {
         &d.versions
     }
-}
-
-/// Reflex: the size the hero's Quality pill names, the largest row while none of them can play.
-fn quality_shown(d: &Detail) -> Option<plx_media::route::FilmSize> {
-    let (rows, now) = plx_media::route::film_rows(d);
-    now.map(|c| c.size).or_else(|| rows.first().map(|r| r.size()))
 }
 
 /// **The version Play takes now**, the row of the Select Version list that wears the check mark: the profile's

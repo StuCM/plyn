@@ -7,6 +7,18 @@ use plx_media::route::{FilmQuality, FilmQualityRow, FilmSize};
 use plx_plex::plex::MediaId;
 use plx_ui::form::{FormId, FormSection, RowKind};
 use plx_ui::table::Row;
+use std::cell::Cell;
+
+thread_local!(static ON: Cell<bool> = const { Cell::new(false) });
+
+/// The list and its button, off until boot turns them on. The UI thread's own, as `own_layout`'s is.
+pub fn show(on: bool) {
+    ON.set(on);
+}
+
+pub fn on() -> bool {
+    ON.get()
+}
 
 pub fn id_of(size: FilmSize) -> MediaId {
     MediaId(-1 - size as i64)

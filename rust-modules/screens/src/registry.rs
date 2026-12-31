@@ -986,7 +986,7 @@ pub struct CardIdentity {
 
 /// **The page a Play Version panel belongs to**: the metadata store's loaded detail when it is the item `arg`
 /// names. The mount reads the versions off it, and [`versions_subject`] the key its rows play.
-fn versions_page<'a>(
+pub(crate) fn versions_page<'a>(
     meta: plx_data::metadata::MetadataView<'a>,
     arg: &crate::versions_panel::VersionsArg,
 ) -> Option<&'a plx_data::metadata::Detail> {
@@ -1010,15 +1010,6 @@ fn versions_of<'a>(
             (versions, plx_media::route::taken_version(versions, attempted))
         }
     }
-}
-
-/// Reflex: the Quality list the panel shows in place of the versions on a Detail page, `None` while the
-/// feature is off and on the failure screen, which offers the failed item's files.
-fn quality_of(
-    meta: plx_data::metadata::MetadataView<'_>, arg: &crate::versions_panel::VersionsArg,
-) -> Option<(Vec<plx_media::route::FilmQualityRow>, Option<plx_media::route::FilmQuality>)> {
-    versions_page(meta, arg).filter(|_| arg.source == crate::versions_panel::Source::Page)
-        .map(plx_media::route::film_rows).filter(|(rows, _)| !rows.is_empty())
 }
 
 /// The loaded Detail when it is the item `(sid, rk)`: the page the hero's panels belong to.
@@ -3285,14 +3276,9 @@ where
                 crate::alt_sources::AltSourcesScreen::new(entry, arg.clone(), H::metadata(cx)),
             ),
             AppArg::VersionsPanel(arg) => {
-                let can_play = H::screen_inputs(cx).can_play();
-                match quality_of(H::metadata(cx), arg) {
-                    Some((rows, now)) => Box::new(crate::versions_panel::VersionsPanelScreen::quality(entry, arg.clone(), &rows, now, can_play)),
-                    None => {
-                        let (versions, taken) = versions_of(H::metadata(cx), arg);
-                        Box::new(crate::versions_panel::VersionsPanelScreen::new(entry, arg.clone(), versions, taken, can_play))
-                    }
-                }
+                if let Some(sizes) = crate::versions_panel::quality::open(H::metadata(cx), entry, arg, H::screen_inputs(cx).can_play()) { return Box::new(sizes); }
+                let (versions, taken) = versions_of(H::metadata(cx), arg);
+                Box::new(crate::versions_panel::VersionsPanelScreen::new(entry, arg.clone(), versions, taken, H::screen_inputs(cx).can_play()))
             }
             AppArg::PreplayPanel(arg) => {
                 let tracks = preplay_tracks_of(H::metadata(cx), arg);

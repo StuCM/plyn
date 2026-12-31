@@ -10,6 +10,8 @@ Please do not report Reflex's bugs to Płyń.
 - `main` is an exact copy of upstream. All work is on `reflex`.
 - A Reflex page is its own module, joined to upstream's by the few lines a new screen needs.
 - Upstream's files are not moved, renamed or restructured.
+- Reflex's tests are in files of their own. What Reflex changes is behind a switch that boot turns on, so
+  upstream's tests run as they are and grade upstream's behaviour.
 - The name goes on during the build (`reflex/brand.py`), so the committed text stays upstream's.
 
 ## What it changes so far
@@ -20,8 +22,8 @@ Please do not report Reflex's bugs to Płyń.
 | Peach accent, white outline on the focused tile | `rust-modules/ui/src/theme.rs`, `rust-modules/gfx/src/shaders/fs_img.frag` |
 | A 4K file is played as it is or refused, never converted | `rust-modules/media/src/route/four_k.rs`, switched on in `rust-modules/src/app/boot.rs` |
 | A quality per film: which file and ceiling each size plays, and what is remembered | `rust-modules/media/src/route/film_quality.rs`, `decision_film_quality.rs` |
-| Quality button on the film page | `rust-modules/appkit/src/quality_list.rs`, hooks in `screens/src/detail/hero.rs`, `detail/mod.rs`, `versions_panel.rs`, `registry.rs`, `src/app/content.rs` |
-| *Also available* names the servers, and a row shows the best file there | `rust-modules/appkit/src/server_names.rs`, hooks in `screens/src/detail/hero.rs`, `alt_sources.rs`, `data/src/metadata.rs` |
+| Quality button on the film page | `rust-modules/appkit/src/quality_list.rs`, `screens/src/detail/hero/own_pills.rs`, `screens/src/versions_panel/quality.rs`, hooks in `screens/src/detail/hero.rs`, `detail/mod.rs`, `registry.rs`, `src/app/content.rs` |
+| *Also available* names the servers, and a row shows the best file there | `rust-modules/appkit/src/server_names.rs`, `screens/src/detail/hero/own_pills.rs`, hooks in `screens/src/alt_sources.rs`, `data/src/metadata.rs` |
 | Shorter top bar (no Videos or Live TV); a library's three pages as tabs, opening on *For you* | `rust-modules/appkit/src/own_layout.rs`, `screens/src/library/tabs.rs`, hooks in `screens/src/library/` (`header.rs`, `toolbar.rs`, `mod.rs`, `recommended.rs`), `src/app/chrome.rs`, `content.rs`, `bridge.rs`; tests in `src/app/own_tabs_tests.rs` |
 | A film or show on two servers is one entry in Continue Watching and Search; removing it from Continue Watching removes every copy | `rust-modules/data/src/one_title.rs`, hooks in `data/src/stores/deck_group.rs`, `data/src/search.rs`, `data/src/viewstate.rs` |
 | Home's own rows: *Continue watching* (films), *Your next episodes*, one *Recently added* | `rust-modules/data/src/pms/own_rows.rs`, hooks in `data/src/pms.rs` (`HubsView`, `commit`), `screens/src/home/mod.rs`, `screens/src/registry.rs` (`is_deck`), `src/app/content.rs` |

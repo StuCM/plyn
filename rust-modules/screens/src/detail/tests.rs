@@ -1422,7 +1422,7 @@ fn hero_focus_follows_its_control_when_the_set_grows_under_it() {
 
 #[test]
 fn hero_focus_stays_in_place_when_also_available_lands() {
-    let before = hero::HeroSet { own: Default::default(),
+    let before = hero::HeroSet {
         delete: false,
         play_trailer: false,
         watchlist: true,
@@ -1594,7 +1594,7 @@ fn a_landed_view_state_refresh_puts_the_browsed_season_back_and_never_steers_ano
 #[test]
 fn a_pointer_lands_on_the_capsule_the_unfurl_drew() {
     let y = 812.0;
-    let set = hero::HeroSet { own: Default::default(),
+    let set = hero::HeroSet {
         delete: false,
         play_trailer: false,
         watchlist: true,
@@ -5814,41 +5814,6 @@ fn a_picked_version_is_selected_and_plays_nothing() {
     }
 }
 
-/// Reflex: with its own quality per film, the page wears one pill naming the size Play takes, on a film
-/// with a single file too, and a size it cannot offer is not reported.
-#[test]
-fn the_quality_pill_names_the_size_play_takes_and_reports_only_what_it_offers() {
-    use plx_appkit::quality_list::id_of;
-    use plx_media::route::FilmSize;
-    let film = |width, height| Detail {
-        vcodec: "hevc".into(), acodec: "ac3".into(), width, height,
-        audio: vec![plx_data::metadata::Stream { codec: "ac3".into(), channels: 6, ..Default::default() }],
-        ..versioned("movie", 0)
-    };
-    let _guard = install(film(1920, 800));
-    struct Off;
-    impl Drop for Off { fn drop(&mut self) { plx_media::route::own_quality_per_film(false); } }
-    plx_media::route::own_quality_per_film(true);
-    let _off = Off;
-    let mut screen = bare(&_guard, ServerId::UNSET, "leaf");
-    let set = screen.hero_set(test_store().view());
-    assert_eq!(set.own.quality, Some(FilmSize::P1080));
-    let (ctls, n) = hero::hero_ctls(set);
-    assert_eq!(ctls[..n].iter().filter(|c| **c == hero::HeroCtl::Version).count(), 1);
-    let (_, effects) = step(&mut screen, &ScreenEvent::App(AppMsg::SelectVersion(id_of(FilmSize::P720))), None);
-    assert_eq!(selected_version(&effects).unwrap().2, id_of(FilmSize::P720));
-    let (_, effects) = step(&mut screen, &ScreenEvent::App(AppMsg::SelectVersion(id_of(FilmSize::K4))), None);
-    assert!(selected_version(&effects).is_none(), "no 4K file");
-    clear();
-
-    plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(film(3840, 1600)));
-    let mut screen = bare(&_guard, ServerId::UNSET, "leaf");
-    assert_eq!(screen.hero_set(test_store().view()).own.quality, Some(FilmSize::K4));
-    let (_, effects) = step(&mut screen, &ScreenEvent::App(AppMsg::SelectVersion(id_of(FilmSize::P720))), None);
-    assert!(selected_version(&effects).is_none(), "720p could only come from converting 4K");
-    clear();
-}
-
 /// On a show page the disc offers the versions of the episode the hero's Play plays (the on-deck
 /// one once the show is started), and a pick is selected for THAT episode, never for the show.
 #[test]
@@ -6775,4 +6740,5 @@ fn draw_backdrop_keeps_hero_shade_active_over_opener_blur() {
     clear();
 }
 
-
+#[path = "own_quality_tests.rs"]
+mod own_quality_tests;
