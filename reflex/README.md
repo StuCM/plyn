@@ -19,7 +19,9 @@ Please do not report Reflex's bugs to Płyń.
 | App id, title, icon, splash; upstream's update check is off | `ci/flavor.py`, `ci/install-identities.json`, `Makefile`, `pkg/reflex/`, `rust-modules/base/src/paths.rs` |
 | Peach accent, white outline on the focused tile | `rust-modules/ui/src/theme.rs`, `rust-modules/gfx/src/shaders/fs_img.frag` |
 | A 4K file is played as it is or refused, never converted | `rust-modules/media/src/route/four_k.rs`, switched on in `rust-modules/src/app/boot.rs` |
-| A quality per film: which file and ceiling each size plays, and what is remembered (no button yet) | `rust-modules/media/src/route/film_quality.rs`, `decision_film_quality.rs` |
+| A quality per film: which file and ceiling each size plays, and what is remembered | `rust-modules/media/src/route/film_quality.rs`, `decision_film_quality.rs` |
+| Quality button on the film page | `rust-modules/appkit/src/quality_list.rs`, hooks in `screens/src/detail/hero.rs`, `detail/mod.rs`, `versions_panel.rs`, `registry.rs`, `src/app/content.rs` |
+| *Also available* names the servers, and a row shows the best file there | `rust-modules/appkit/src/server_names.rs`, hooks in `screens/src/detail/hero.rs`, `alt_sources.rs`, `data/src/metadata.rs` |
 | Discover tab (empty for now) | `rust-modules/screens/src/discover/` |
 
 ## Building

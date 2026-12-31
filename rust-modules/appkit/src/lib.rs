@@ -42,5 +42,6 @@ pub mod watch_party;
 pub mod watchlist_disc; // the Watchlist bookmark disc's faces, glyphs and flip (Detail's hero and Home's)
 pub mod up_next; // end-of-episode Up Next card + auto-advance countdown
 pub mod quality_list;
+pub mod server_names;
 pub mod version_list; // the Play Version rows, shared by the item menu and the Detail hero's panel
 

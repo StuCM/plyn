@@ -651,6 +651,7 @@ pub(super) fn restore_player_preferences(session: &plx_plex::plex::session::Sess
     // Reflex: the servers are someone else's, and stop a stream that converts 4K.
     plx_media::route::never_convert_four_k(true);
     plx_media::route::own_quality_per_film(true);
+    plx_appkit::server_names::show(true);
     plx_media::route::restore_install_rows(session);
     plx_media::route::restore_profile_rows(session, &plx_plex::plex::session::Seat::Unseated,
         plx_media::route::Overrides {

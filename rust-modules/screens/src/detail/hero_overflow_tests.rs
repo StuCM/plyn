@@ -108,7 +108,7 @@ fn a_started_show_page_has_the_ordinary_overflow() {
 fn more_is_never_a_single_item_and_always_ends_the_round_buttons() {
     for bits in 0..128u32 {
         for mark in [PosterMark::None, PosterMark::InProgress, PosterMark::Watched] {
-            let s = HeroSet { quality: None,
+            let s = HeroSet { own: Default::default(),
                 delete: false,
                 play_trailer: false,
                 watchlist: bits & 1 != 0, go_show: bits & 2 != 0, version: bits & 4 != 0, restart: bits & 8 != 0,
@@ -191,7 +191,7 @@ fn delete_brings_the_more_button_and_keeps_at_most_two_round_actions() {
     assert_eq!(under_more(four), [Restart, Version], "the moved actions are unchanged by Delete");
 
     for bits in 0..128u32 {
-        let s = HeroSet { quality: None,
+        let s = HeroSet { own: Default::default(),
             delete: true,
             play_trailer: false,
             watchlist: bits & 1 != 0, go_show: bits & 2 != 0, version: bits & 4 != 0, restart: bits & 8 != 0,

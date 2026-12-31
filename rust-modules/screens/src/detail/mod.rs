@@ -3638,8 +3638,9 @@ impl DetailScreen {
                 .ground(ground)
                 .scale(scale)
                 .draw(&Env::inert(), p),
-                hero::HeroCtl::Alt | hero::HeroCtl::Version if ctl == hero::HeroCtl::Alt || set.quality.is_some() => {
-                    let label = set.quality.filter(|_| ctl == hero::HeroCtl::Version).map_or_else(hero::alt_label, |size| size.c_label());
+                hero::HeroCtl::Alt | hero::HeroCtl::Version if ctl == hero::HeroCtl::Alt || set.own.quality.is_some() => {
+                    let label = set.own.quality.filter(|_| ctl == hero::HeroCtl::Version)
+                        .map_or_else(|| hero::alt_text(cx.measure, set), |size| size.c_label().into());
                     Button::new(label.as_ptr(), theme::size::BODY, rect)
                         .trailing_icon(hero::ALT_ICON)
                         .focus_mix(fill)
@@ -4959,7 +4960,7 @@ impl DetailScreen {
             delete: self.delete_allowed && self.detail(meta).and_then(hero_delete_subject).is_some(),
             play_trailer: self.detail(meta).and_then(hero::trailer_play).is_some(),
             version: self.detail(meta).is_some_and(|d| hero_versions(d).len() >= 2),
-            quality: self.detail(meta).and_then(quality_shown),
+            own: hero::OwnPills { quality: self.detail(meta).and_then(quality_shown), server: self.detail(meta).map(|d| d.sid) },
             tracks: self.detail(meta).is_some_and(|d| meta.has_preplay_tracks(d.sid, d.play_rk(), taken_version(d))),
             go_show: self.detail(meta).is_some_and(|d| hero::go_to_show_target(d).is_some()),
             restart,

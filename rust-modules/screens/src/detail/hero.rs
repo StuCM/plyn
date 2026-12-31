@@ -270,15 +270,24 @@ pub struct HeroSet {
     pub go_show: bool,
     /// the loaded movie or episode has two or more versions — the Play Version disc exists only then
     pub version: bool,
-    /// Reflex: the size Play takes. The Version control is then a pill that names it, beside *Also
-    /// available*, and never a disc or a row of the … menu.
-    pub quality: Option<plx_media::route::FilmSize>,
+    /// Reflex's own pills
+    pub own: OwnPills,
     /// the page has tracks to show — the Audio & Subtitles disc exists only then
     pub tracks: bool,
     pub restart: bool,
     pub trailer: bool,
     pub alt: bool,
     pub mark: PosterMark,
+}
+
+/// Reflex: what the row's two pills after the discs name.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct OwnPills {
+    /// The size Play takes. The Version control is then a pill that names it, and never a disc or a
+    /// row of the … menu.
+    pub quality: Option<plx_media::route::FilmSize>,
+    /// The server this page is on, named by *Also available* in place of its own label.
+    pub server: Option<plx_plex::plex::ServerId>,
 }
 
 /// How many round buttons follow Play/Resume. A page with more actions than this shows
@@ -306,7 +315,7 @@ pub fn actions(set: HeroSet) -> ([HeroCtl; MAX_ACTIONS], usize) {
     push(if set.mark == PosterMark::Watched { HeroCtl::MarkUnwatched } else { HeroCtl::MarkWatched }, true);
     push(HeroCtl::GoToShow, set.go_show);
     push(HeroCtl::Restart, set.restart);
-    push(HeroCtl::Version, set.version && set.quality.is_none());
+    push(HeroCtl::Version, set.version && set.own.quality.is_none());
     push(HeroCtl::AudioSubtitles, set.tracks);
     (v, n)
 }
@@ -370,12 +379,12 @@ pub fn hero_ctls(set: HeroSet) -> ([HeroCtl; MAX_CTLS], usize) {
         v[n] = HeroCtl::More;
         n += 1;
     }
-    if set.quality.is_some() {
-        v[n] = HeroCtl::Version;
-        n += 1;
-    }
     if set.alt {
         v[n] = HeroCtl::Alt;
+        n += 1;
+    }
+    if set.own.quality.is_some() {
+        v[n] = HeroCtl::Version;
         n += 1;
     }
     (v, n)
@@ -658,9 +667,28 @@ pub fn alt_pill_w(measure: &dyn Measure) -> f32 {
     plx_appkit::hero_layout::pill_w(measure, alt_label(), theme::size::BODY, false, Some(ALT_ICON))
 }
 
+/// Reflex: the widest a server's name is drawn on its pill.
+const SERVER_NAME_W: f32 = 300.0;
+
+/// Reflex: *Also available*'s label, the server's own name when the page knows it.
+pub fn alt_text(measure: &dyn Measure, set: HeroSet) -> std::borrow::Cow<'static, CStr> {
+    set.own.server.and_then(plx_appkit::server_names::name_of)
+        .map(|name| plx_gfx::text::elide_by(name, SERVER_NAME_W, false, |t| measure.width_str(t, theme::size::BODY, true)))
+        .and_then(|name| std::ffi::CString::new(name).ok())
+        .map_or_else(|| alt_label().into(), Into::into)
+}
+
+/// [`alt_pill_w`] around [`alt_text`].
+fn alt_text_w(measure: &dyn Measure, set: HeroSet) -> f32 {
+    if set.own.server.and_then(plx_appkit::server_names::name_of).is_none() {
+        return alt_pill_w(measure);
+    }
+    plx_appkit::hero_layout::pill_w(measure, &alt_text(measure, set), theme::size::BODY, false, Some(ALT_ICON))
+}
+
 /// Reflex: the Quality pill, *Also available*'s own shape around the size's name.
 pub fn quality_pill_w(measure: &dyn Measure, set: HeroSet) -> f32 {
-    set.quality.map_or(0.0, |size| {
+    set.own.quality.map_or(0.0, |size| {
         plx_appkit::hero_layout::pill_w(measure, size.c_label(), theme::size::BODY, false, Some(ALT_ICON))
     })
 }
@@ -718,12 +746,12 @@ pub fn disc_caps(
         }
     }
     // Reflex: the Quality pill stands in the Version slot at its own width, whatever has the focus.
-    if set.quality.is_some() {
+    if set.own.quality.is_some() {
         let (slot, pill) = (disc_slot(HeroCtl::Version).expect("Version has a slot"), quality_pill_w(measure, set));
         label_w[slot] = 0.0;
         let with_pill = |mut disc: [f32; DISCS]| { disc[slot] = pill; disc };
         return with_pill(plx_appkit::hero_layout::disc_caps_with(unfurl, label_w, |disc| {
-            let cw = HeroWidths { pill: hero_pill_w(measure, set.restart), alt: alt_pill_w(measure), disc: with_pill(disc) };
+            let cw = HeroWidths { pill: hero_pill_w(measure, set.restart), alt: alt_text_w(measure, set), disc: with_pill(disc) };
             let (widths, n) = control_widths(set, cw);
             plx_appkit::hero_layout::row_right(&widths[..n])
         }));
@@ -731,7 +759,7 @@ pub fn disc_caps(
     disc_caps_at(
         set,
         hero_pill_w(measure, set.restart),
-        alt_pill_w(measure),
+        alt_text_w(measure, set),
         unfurl,
         label_w,
     )
@@ -762,7 +790,7 @@ pub fn hero_widths(
 ) -> HeroWidths {
     HeroWidths {
         pill: hero_pill_w(measure, has_restart),
-        alt: alt_pill_w(measure),
+        alt: alt_text_w(measure, set),
         disc: disc_caps(measure, set, unfurl, named_episode),
     }
 }
@@ -900,7 +928,12 @@ fn play_mode(d: &Detail, picks: &[PreplayPick], playable: bool) -> PlayMode {
     if !playable {
         return PlayMode::NoPlayback;
     }
+    // Reflex: a size below the file's own is made by the server, whatever the file could do as it is
+    let shrinks = plx_media::route::film_rows(d).1.is_some_and(|c| c.converts);
     match plx_media::route::detail_playback_preview(d, picks) {
+        Some((plx_media::route::Preview::DirectPlay | plx_media::route::Preview::Remux, file)) if shrinks => PlayMode::Route {
+            preview: plx_media::route::Preview::Converts, hdr: file.hdr, subscription: item_subscription(d),
+        },
         Some((plx_media::route::Preview::DirectPlay | plx_media::route::Preview::Remux, _)) | None => PlayMode::Quiet,
         Some((preview, file)) => PlayMode::Route { preview, hdr: file.hdr, subscription: item_subscription(d) },
     }
@@ -1242,7 +1275,7 @@ mod tests {
     }
 
     fn set_full(restart: bool, alt: bool, mark: PosterMark, trailer: bool) -> HeroSet {
-        HeroSet { quality: None,
+        HeroSet { own: Default::default(),
             delete: false,
             play_trailer: false,
             watchlist: true,
@@ -1729,7 +1762,7 @@ mod tests {
 
     #[test]
     fn restart_and_the_watch_tail_are_independent() {
-        let set = HeroSet { quality: None,
+        let set = HeroSet { own: Default::default(),
             delete: false,
             play_trailer: false,
             watchlist: true,
@@ -1750,7 +1783,7 @@ mod tests {
 
     #[test]
     fn the_actions_row_grows_an_also_available_control_only_for_a_second_source() {
-        let without = HeroSet { quality: None,
+        let without = HeroSet { own: Default::default(),
             delete: false,
             play_trailer: false,
             watchlist: true,
@@ -1778,7 +1811,7 @@ mod tests {
     fn the_hero_row_carries_no_track_information_disc() {
         for alt in [false, true] {
             for trailer in [false, true] {
-                let set = HeroSet { quality: None,
+                let set = HeroSet { own: Default::default(),
                     delete: false,
                     play_trailer: false,
                     watchlist: true,
@@ -1916,7 +1949,7 @@ mod tests {
 
     #[test]
     fn hero_indices_mean_different_actions_in_the_two_control_sets() {
-        let compact = HeroSet { quality: None,
+        let compact = HeroSet { own: Default::default(),
             delete: false,
             play_trailer: false,
             watchlist: true,
@@ -1928,7 +1961,7 @@ mod tests {
             alt: false,
             mark: PosterMark::None,
         };
-        let wide = HeroSet { quality: None,
+        let wide = HeroSet { own: Default::default(),
             delete: false,
             play_trailer: false,
             watchlist: true,
@@ -1950,7 +1983,7 @@ mod tests {
 
     #[test]
     fn the_actions_row_accumulates_around_a_variable_width_control() {
-        let set = HeroSet { quality: None,
+        let set = HeroSet { own: Default::default(),
             delete: false,
             play_trailer: false,
             watchlist: true,
@@ -2038,7 +2071,7 @@ mod tests {
         use plx_os::i18n::{language_on_this_thread_for_test, SHIPPED};
         let measure = plx_base::fontcov::advances::ShippedMeasure;
         // Go to Show belongs to an episode page; the on-deck More disc is absent there.
-        let wide = HeroSet { quality: None,
+        let wide = HeroSet { own: Default::default(),
             delete: false,
             play_trailer: false,
             watchlist: true,
@@ -2073,7 +2106,7 @@ mod tests {
     #[test]
     fn the_real_verbs_all_fit_the_widest_row() {
         let measure = plx_ui::fixture::FixtureMeasure;
-        let wide = HeroSet { quality: None,
+        let wide = HeroSet { own: Default::default(),
             delete: false,
             play_trailer: false,
             watchlist: true,
@@ -2102,7 +2135,7 @@ mod tests {
             "the 5-control row collapses rather than crossing People"
         );
 
-        let roomy = HeroSet { quality: None,
+        let roomy = HeroSet { own: Default::default(),
             delete: false,
             play_trailer: false,
             watchlist: true,
@@ -2134,7 +2167,7 @@ mod tests {
 
     #[test]
     fn a_verb_that_does_not_fit_is_dropped_whole() {
-        let set = HeroSet { quality: None,
+        let set = HeroSet { own: Default::default(),
             delete: false,
             play_trailer: false,
             watchlist: true,
@@ -2179,7 +2212,7 @@ mod tests {
 
     #[test]
     fn the_widest_action_row_clears_the_people_column() {
-        let set = HeroSet { quality: None,
+        let set = HeroSet { own: Default::default(),
             delete: false,
             play_trailer: false,
             watchlist: true,
@@ -2489,7 +2522,7 @@ mod tests {
             for version in [false, true] {
               for tracks in [false, true] {
                 for mark in [PosterMark::None, PosterMark::InProgress, PosterMark::Watched] {
-                    let set = HeroSet { quality: None, delete: false, play_trailer: false, watchlist: false, version, tracks, restart, trailer: false, alt: false, mark, go_show: true };
+                    let set = HeroSet { own: Default::default(), delete: false, play_trailer: false, watchlist: false, version, tracks, restart, trailer: false, alt: false, mark, go_show: true };
                     for language in SHIPPED {
                         let _guard = language_on_this_thread_for_test(language);
                         let mut unfurl = [0.0; DISCS];
@@ -2518,7 +2551,7 @@ mod tests {
                 if restart && version {
                     continue;
                 }
-                let set = HeroSet { quality: None, delete: false, play_trailer: false, watchlist: false, version, tracks: true, restart, trailer: false, alt: false, mark: PosterMark::None, go_show: false };
+                let set = HeroSet { own: Default::default(), delete: false, play_trailer: false, watchlist: false, version, tracks: true, restart, trailer: false, alt: false, mark: PosterMark::None, go_show: false };
                 for language in SHIPPED {
                     let _guard = language_on_this_thread_for_test(language);
                     let mut unfurl = [0.0; DISCS];

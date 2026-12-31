@@ -229,10 +229,12 @@ pub fn rows(list: &[AltCopy], here_sid: ServerId, here_rk: &str) -> Vec<AltRow> 
         .map(|i| {
             let c = &list[i];
             let who = c.owner.as_deref().unwrap_or(own_account());
+            // Reflex: the server's own name leads, over its library, when names are shown
+            let named = plx_appkit::server_names::name_of(c.sid);
             AltRow {
-                label: c.library.clone(),
-                detail: who.to_string(),
-                own_detail: c.owner.is_none(),
+                label: named.map_or_else(|| c.library.clone(), str::to_owned),
+                detail: if named.is_some() { c.library.clone() } else { who.to_string() },
+                own_detail: named.is_none() && c.owner.is_none(),
                 // a copy the server sent no duration for leaves the read-out slot EMPTY rather
                 // than claiming "0m" — the same rule the sub-line's dangling separator followed
                 // while the runtime was part of it

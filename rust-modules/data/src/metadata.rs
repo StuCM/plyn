@@ -5258,7 +5258,8 @@ fn alt_copies_from(
     mc.metadata
         .iter()
         .map(|m| {
-            let media0 = m.media_version(None).map(|(_, m)| m);
+            // Reflex: the best file this server holds, not its first, is what a row promises
+            let media0 = m.media.iter().rev().max_by_key(|x| x.width);
             AltCopy {
                 sid: id,
                 library: m.library_section_title.clone(),
