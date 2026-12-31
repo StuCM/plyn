@@ -27,6 +27,7 @@ pub use crate::browse::view::{
 /// Owner-aware first-run gate shared by boot and login. The retained directory is the granted
 /// Browse publication for this Bridge. The session is handed by the caller (boot and login each
 /// read it where they ask), never read here.
+mod reflex; // Reflex: the rows of the libraries shown together
 pub mod onboard {
     pub fn asks(directory: super::DirectoryView<'_>, session: &plx_plex::plex::session::Session, profile_key: &str) -> bool {
         asks_for_sources(directory.sources().len(), session, profile_key)

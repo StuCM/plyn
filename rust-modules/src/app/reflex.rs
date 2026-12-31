@@ -17,6 +17,8 @@ use plx_ui::widgets::{self, TabFace};
 pub(in crate::app) mod kids;
 #[path = "reflex/lists.rs"]
 mod lists;
+#[path = "reflex/together.rs"]
+mod together;
 
 type Return = plx_ui::screen::ReturnState<u32, PageMemory>;
 
@@ -25,6 +27,7 @@ type Return = plx_ui::screen::ReturnState<u32, PageMemory>;
 pub(crate) struct Held {
     kids: plx_data::kids::Kids,
     lists: plx_data::plex_lists::Lists,
+    together: together::Together,
 }
 
 /// Run a page's read on a worker; one that cannot start is told so.
@@ -38,7 +41,7 @@ fn on_worker<J: Send + 'static>(name: &'static str, job: J, run: fn(J), refuse: 
 
 /// The rows a page of ours answers a library page's question with, while it is the one asking.
 pub(super) fn section_hubs<'a>(views: &AppViews<'a>) -> Option<plx_data::stores::browse::HubsView<'a>> {
-    plx_data::kids::asking().map(|tab| views.reflex.kids.snapshot(tab).view())
+    plx_data::kids::asking().map(|tab| views.reflex.kids.snapshot(tab).view()).or_else(|| views.reflex.together.rows())
 }
 
 /// The strip: upstream's Home and type pills less Videos, then ours, the Watchlist and Search, and the
@@ -174,3 +177,6 @@ mod servers_tests;
 #[cfg(test)]
 #[path = "reflex_lists_tests.rs"]
 mod lists_tests;
+#[cfg(test)]
+#[path = "reflex_together_tests.rs"]
+mod together_tests;

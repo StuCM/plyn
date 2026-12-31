@@ -26,6 +26,7 @@ use std::convert::Infallible;
 use plx_ui::table::MENU_MAX_W;
 use plx_ui::Rect;
 use std::borrow::Cow;
+mod reflex; // Reflex: all libraries as one
 
 
 pub const SHAPE: [&str; 2] = [
@@ -41,6 +42,7 @@ pub enum Action {
     /// itself and a pick of it never reaches the host.
     Genre,
     Select(SectionAddress),
+    All,
     Recheck,
     Favourites,
 }
@@ -495,6 +497,7 @@ fn draft_for(
     listing: plx_data::stores::browse::ListingView<'_>,
     directory: plx_data::stores::browse::DirectoryView<'_>,
 ) -> MenuDraft {
+    if let Some(draft) = reflex::draft(kind, arg, directory) { return draft; }
     let title = match kind {
         LibraryMenuKind::Type => plx_os::i18n::msg::browse_library_filter_by(),
         LibraryMenuKind::Sort => plx_os::i18n::msg::browse_library_sort_by(),
@@ -695,6 +698,11 @@ impl LibraryMenu {
                 // Let the menu finish closing against the old row. The page can then install
                 // the new header and seat its destination together, with input ownership back.
                 self.selected_library = Some(target);
+                reflex::pick(H::directory(cx), false);
+                fx.push(Fx::Nav(NavOp::Dismiss(self.entry)));
+            }
+            Out::Picked(Action::All) => {
+                self.selected_library = reflex::pick(H::directory(cx), true);
                 fx.push(Fx::Nav(NavOp::Dismiss(self.entry)));
             }
             Out::Picked(Action::Recheck) => fx.push(Fx::App(AppFx::Store(

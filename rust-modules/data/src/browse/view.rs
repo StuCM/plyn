@@ -349,6 +349,7 @@ impl<'a> ListingView<'a> {
     /// the letters on hand; its bands are [`Self::bands_available`].
     pub fn rail_available(self) -> bool {
         self.id().is_some()
+            && !self.reflex_together()
             && self
                 .sorts()
                 .get(self.sort_index())
@@ -359,6 +360,7 @@ impl<'a> ListingView<'a> {
     /// (`BandFamily::rail_ready`), and the counts of THIS listing put items in at least two of them
     /// ([`Self::bands`]). The title sort has the letters ([`Self::rail_available`]) and never both.
     pub fn bands_available(self) -> bool {
+        if self.reflex_together() { return false; }
         self.id().is_some() && self.bands().is_some_and(|bands| bands.populated() >= 2)
     }
     pub fn letter_start(self, index: usize) -> usize {

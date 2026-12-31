@@ -289,5 +289,10 @@
     "value": "Six names is the most. Remove one to add another.",
     "description": "Reflex: Settings, no room for another child's name.",
     "translate": false
+  },
+  "reflex.library.all": {
+    "value": "All libraries",
+    "description": "Reflex: a film or show page, all libraries shown as one, in the libraries menu and on its button.",
+    "translate": false
   }
 }

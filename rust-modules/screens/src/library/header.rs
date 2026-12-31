@@ -243,6 +243,7 @@ impl LibraryScreen {
         self.view_section(cx).hash(&mut h);
         self.collections.hash(&mut h);
         self.listing.hash(&mut h);
+        self.reflex_together(cx).hash(&mut h);
         self.listed.code().hash(&mut h);
         self.kind.canon().hash(&mut h);
         self.switched.hash(&mut h);

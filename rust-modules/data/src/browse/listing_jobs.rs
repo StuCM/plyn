@@ -513,6 +513,9 @@ impl Port<BrowsePageAnswer> for BrowsePagePort {
 /// `port`. The answer is posted OUTSIDE the guard, so a read that panics lands as a FAILED page
 /// (`total < 0`: the listing keeps what it had and the pump backs off), never as an empty one.
 pub fn finish_browse_page_job(port: &BrowsePagePort, addr: Addr, client: &'static Client, req: BrowsePageReq) {
+    if super::reflex::takes(req.sid, req.section, !req.confirm_sort, &req.sort) {
+        return finish_page_with(port, addr, client, req, |_, sid, query, _, restore| super::reflex::read(client, sid, query, restore));
+    }
     finish_page_with(port, addr, client, req, fetch_listing_page);
 }
 

@@ -5171,6 +5171,7 @@ fn frame_ingest_ext(
     // Collections count asked for now, so a library switch finds its answer already there
     // (`collections_probe::warm`, one request at a time on one worker).
     rig.kids_pump(d, tick.ms);
+    rig.together_pump(d, tick.ms);
     if super::collections_probe::warm_due(browse_changed) {
         super::collections_probe::warm(rig.retained.directory.view(), tick.ms);
     }

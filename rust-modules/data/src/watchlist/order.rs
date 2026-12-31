@@ -73,7 +73,7 @@ fn sort_text(r: &WatchRow) -> &str {
 /// Collation key: lowercase, accent marks folded, and the three distinct letters given a slot
 /// strictly between their base letter and the next one (every letter is scaled by 4 so the gap
 /// exists): n < n-tilde < o, u < short-u < f, i < short-i < k (Cyrillic ones likewise).
-fn fold_key(s: &str) -> Vec<u32> {
+pub(crate) fn fold_key(s: &str) -> Vec<u32> {
     let mut out: Vec<u32> = Vec::with_capacity(s.len());
     for c in s.chars().flat_map(char::to_lowercase) {
         match c {

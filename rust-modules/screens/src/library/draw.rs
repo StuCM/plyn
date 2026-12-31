@@ -133,6 +133,7 @@ impl LibraryScreen {
             .flatten();
         let sort = name.map(|_| self.sort_value(f.cx));
         let total = H::listing(f.cx).total();
+        let (name, total) = self.reflex_capsule(name, total, f);
         // The name is made of the two borrowed pieces and keyed on them: no string is put together
         // on a frame that changes none of them.
         let strings = name.map(|(title, owner, server)| self.capsule_text.get_keyed(&[title, owner, server], || {

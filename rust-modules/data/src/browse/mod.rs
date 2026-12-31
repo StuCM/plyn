@@ -642,6 +642,7 @@ pub mod listing_jobs;
 pub mod record;
 mod saved_view;
 pub mod preferences_job;
+pub mod reflex;
 pub mod section_hubs;
 pub mod view;
 
@@ -2114,6 +2115,7 @@ impl BrowseState {
     fn kick_rail(&mut self, adapter: &Arc<BrowseAdapter>, keys: &ClientKeys,
         jobs: &mut Vec<crate::stores::StoreJob>, today: Option<bands::Day>) {
         self.note_today(today);
+        if self.reflex_together() { return; }
         self.kick_letters(adapter, keys, jobs);
         self.kick_directory(adapter, keys, jobs, listing_jobs::Directory::Bands);
     }
