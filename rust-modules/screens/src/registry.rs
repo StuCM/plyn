@@ -1310,6 +1310,12 @@ pub enum HomeHubIdentity {
 }
 
 impl HomeHubIdentity {
+    /// Is this a row of the Continue Watching deck: upstream's own, or Reflex's episodes half of it?
+    pub fn is_deck(&self) -> bool {
+        matches!(self, Self::ContinueWatching)
+            || matches!(self, Self::Identifier { id, .. } if **id == *plx_data::pms::own_rows::NEXT_EPISODES)
+    }
+
     /// The identity as the store publishes it, borrowed, to look a published row up by; `None` for an
     /// ephemeral row, which the store gave no identity.
     pub fn borrowed(&self) -> Option<plx_data::pms::HubIdentity<'_>> {

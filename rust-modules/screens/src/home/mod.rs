@@ -2524,7 +2524,7 @@ impl HomeScreen {
                 if self
                     .rows
                     .get(row)
-                    .is_some_and(|h| h.identity == HomeHubIdentity::ContinueWatching)
+                    .is_some_and(|h| h.identity.is_deck())
                     && H::screen_inputs(cx).preference::<plx_plex::plex::session::DeckPressPref>().press_plays()
                 {
                     let resume_ns =
@@ -5044,7 +5044,8 @@ impl<H: HomeLike> CardSource<H> for HomeCards<'_, '_, '_> {
                     crate::registry::captions::live_label(item.summary.clone(), None)
                 }
             }
-            HomeRowKind::Poster => crate::registry::captions::shelf_label(&self.home.caption_policy, item, false),
+            HomeRowKind::Poster => crate::registry::captions::shelf_label(&self.home.caption_policy, item,
+                self.home.rows.get(self.row).is_some_and(|row| row.identity.is_deck())),
         }
     }
 

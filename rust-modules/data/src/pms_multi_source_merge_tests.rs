@@ -970,7 +970,7 @@ fn paging_a_recent_row_does_not_remove_other_home_rows() {
 fn livetv_borrowed_shelf_composes_at_bottom_by_default_and_does_not_change_heroes() {
     let owned = built(0, &[(10, "cw1")], vec![shelf(0, "Recent", "home.movies.recent", &["r1"])]);
     let (items, hubs, heroes) = merge(&[src(0, "", HubState::Ready, Some(owned))]);
-    let snapshot = HubsSnapshot { data: Arc::new(HomeCatalog { items, hubs, heroes, live_tv_at: None }), generation: 7, state: HubState::Ready };
+    let snapshot = HubsSnapshot { data: Arc::new(HomeCatalog { items, hubs, heroes, live_tv_at: None, own: None }), generation: 7, state: HubState::Ready };
     let tiles = vec![row(0, "external")];
     let base = snapshot.view();
     let view = base.with_shelf("extra", "Independent", &tiles, 3);
@@ -1005,7 +1005,7 @@ fn with_shelf_preserves_catalog_generation_and_maps_catalog_indices() {
     let owned = built(0, &[(10, "cw1")], vec![shelf(0, "Recent", "home.movies.recent", &["r1"])]);
     let (items, hubs, heroes) = merge(&[src(0, "", HubState::Ready, Some(owned))]);
     let snapshot = HubsSnapshot {
-        data: Arc::new(HomeCatalog { items: items.clone(), hubs: hubs.clone(), heroes: heroes.clone(), live_tv_at: None }),
+        data: Arc::new(HomeCatalog { items: items.clone(), hubs: hubs.clone(), heroes: heroes.clone(), live_tv_at: None, own: None }),
         generation: 7,
         state: HubState::Ready,
     };
@@ -1034,7 +1034,7 @@ fn with_shelf_preserves_catalog_generation_and_maps_catalog_indices() {
     // View key product distinction prevents wrapping_add aliasing: (catalog+1, None) != (catalog, Some(1)),
     // and (catalog, Some(0)) != (catalog, None).
     let next_catalog = HubsSnapshot {
-        data: Arc::new(HomeCatalog { items: items.clone(), hubs: hubs.clone(), heroes: heroes.clone(), live_tv_at: None }),
+        data: Arc::new(HomeCatalog { items: items.clone(), hubs: hubs.clone(), heroes: heroes.clone(), live_tv_at: None, own: None }),
         generation: 8,
         state: HubState::Ready,
     };
@@ -1050,7 +1050,7 @@ fn with_shelf_preserves_catalog_generation_and_maps_catalog_indices() {
 
     // Middle insertion at live_tv_at = Some(1) maps row 0 -> 0, row 1 -> None, row 2 -> 1.
     let mid_snapshot = HubsSnapshot {
-        data: Arc::new(HomeCatalog { items, hubs, heroes, live_tv_at: Some(1) }),
+        data: Arc::new(HomeCatalog { items, hubs, heroes, live_tv_at: Some(1), own: None }),
         generation: 7,
         state: HubState::Ready,
     };

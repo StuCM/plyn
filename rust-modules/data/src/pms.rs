@@ -35,6 +35,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 
 pub mod record;
 pub mod initial;
+pub mod own_rows;
 
 /// The rows a paged store holds in its active viewport band, the cut applied to what a screen
 /// asks, and the shared Adaptive Replacement Cache (`ArcCache`) bounding retained row metadata:
@@ -381,6 +382,9 @@ struct HomeCatalog {
     heroes: Vec<HeroSlot>,
     #[serde(skip)]
     live_tv_at: Option<usize>,
+    /// Reflex: Home's own rows over the ones above, when it has any.
+    #[serde(skip)]
+    own: Option<Arc<Vec<own_rows::OwnRow>>>,
 }
 static EMPTY_HOME: LazyLock<Arc<HomeCatalog>> = LazyLock::new(|| Arc::new(HomeCatalog::default()));
 
@@ -982,7 +986,7 @@ impl<'a> HubsView<'a> {
     pub fn with_shelf(mut self, id: &'a str, title: &'a str, items: &'a [Arc<PmsMovie>], revision: u32) -> Self {
         self.extra_revision = Some(revision);
         self.extra = None;
-        if !items.is_empty() {
+        if !items.is_empty() && self.data.own.is_none() {
             let at = self.data.live_tv_at.unwrap_or(self.data.hubs.len()).min(self.data.hubs.len());
             self.extra = Some(ExtraShelf { at, id, title, items, revision });
         }
@@ -1004,6 +1008,7 @@ impl<'a> HubsView<'a> {
     /// Maps a view row index (`0..hub_count()`) to its [`CatalogRow`] in `HubsStore`'s published
     /// catalog (`0..catalog_hub_count()`), or `None` for a borrowed `with_shelf` row or out of bounds.
     pub fn catalog_hub_index(self, index: usize) -> Option<CatalogRow> {
+        if let Some(own) = &self.data.own { return own.get(index).map(|row| CatalogRow::new(row.catalog)); }
         let index = if let Some(extra) = self.extra {
             if index == extra.at { return None; }
             if index > extra.at { index - 1 } else { index }
@@ -1027,9 +1032,13 @@ impl<'a> HubsView<'a> {
         Some((CatalogRow::new(lo), CatalogRow::new(hi.clamp(lo, last))))
     }
 
-    pub fn hub_count(self) -> usize { self.data.hubs.len() + usize::from(self.extra.is_some()) }
+    pub fn hub_count(self) -> usize {
+        if let Some(own) = &self.data.own { return own.len(); }
+        self.data.hubs.len() + usize::from(self.extra.is_some())
+    }
     pub fn hero_count(self) -> usize { self.data.heroes.len() }
     pub fn hub(self, index: usize) -> Option<HubRef<'a>> {
+        if let Some(own) = &self.data.own { return own.get(index).map(|row| row.hub(&self.data.hubs)); }
         if let Some(extra) = self.extra.filter(|extra| index == extra.at) {
             return Some(HubRef {
                 identity: Some(HubIdentity::Identifier { sid: ServerId::UNSET, id: extra.id, key: "" }),
@@ -4160,7 +4169,8 @@ fn commit(state: &mut PmsState, build: HubBuild, live_tv_at: Option<usize>) -> c
         deck.epoch = state.deck_epoch;
     }
     let n = new_cat.len();
-    state.published = Some(Arc::new(HomeCatalog { items: new_cat, hubs: new_hubs, heroes: new_pool, live_tv_at }));
+    let own = own_rows::of(&new_cat, &new_hubs).map(Arc::new);
+    state.published = Some(Arc::new(HomeCatalog { items: new_cat, hubs: new_hubs, heroes: new_pool, live_tv_at, own }));
     state.catalog_gen = state.catalog_gen.wrapping_add(1);
 
     n as c_int

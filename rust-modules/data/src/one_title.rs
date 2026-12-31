@@ -25,6 +25,7 @@ pub fn same(a: &PmsMovie, b: &PmsMovie) -> bool {
             (Some(x), Some(y)) => x == y,
             _ => a.year > 0 && a.year == b.year && !a.title.is_empty() && a.title.to_lowercase() == b.title.to_lowercase(),
         },
+        2 => a.show_guid.is_some() && a.show_guid == b.show_guid && a.season_index != SEASON_UNKNOWN && a.season_index == b.season_index,
         3 => a.show_guid.is_some() && a.show_guid == b.show_guid && a.season_index != SEASON_UNKNOWN
             && a.ep_index > 0 && (a.season_index, a.ep_index) == (b.season_index, b.ep_index),
         _ => false,

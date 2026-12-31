@@ -23,5 +23,20 @@
     "value": "All shows",
     "description": "Reflex: a library page's tabs, the tab over every show, as a grid.",
     "translate": false
+  },
+  "reflex.home.continue": {
+    "value": "Continue watching",
+    "description": "Reflex: a Home row, the films in progress.",
+    "translate": false
+  },
+  "reflex.home.next": {
+    "value": "Your next episodes",
+    "description": "Reflex: a Home row, the next episode of each show in progress.",
+    "translate": false
+  },
+  "reflex.home.recent": {
+    "value": "Recently added",
+    "description": "Reflex: a Home row, the newest titles on every server.",
+    "translate": false
   }
 }

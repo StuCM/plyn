@@ -686,7 +686,7 @@ fn live_tv_shelf_places_at_bottom_by_default_and_follows_library_order() {
         s.order = order;
         let build = merge_with_scope(&srcs, &s);
         let at = live_tv_slot(&srcs, &s, &build.1);
-        let cat = HomeCatalog { items: build.0, hubs: build.1, heroes: build.2, live_tv_at: at };
+        let cat = HomeCatalog { items: build.0, hubs: build.1, heroes: build.2, live_tv_at: at, own: None };
         let snap = HubsSnapshot { data: Arc::new(cat), generation: 1, state: HubState::Ready };
         let view = snap.view().with_shelf(crate::livetv::LIVE_TV_HUB, "Recent channels", &tiles, 1);
         (0..view.hub_count()).map(|i| view.hub(i).unwrap().title.to_owned()).collect::<Vec<_>>()
@@ -717,7 +717,7 @@ fn live_tv_between_a_servers_libraries_groups_interleaved_and_tv_first_hubs() {
         s.order = order;
         let build = merge_with_scope(srcs, &s);
         let at = live_tv_slot(srcs, &s, &build.1);
-        let cat = HomeCatalog { items: build.0, hubs: build.1, heroes: build.2, live_tv_at: at };
+        let cat = HomeCatalog { items: build.0, hubs: build.1, heroes: build.2, live_tv_at: at, own: None };
         let snap = HubsSnapshot { data: Arc::new(cat), generation: 1, state: HubState::Ready };
         let view = snap.view().with_shelf(crate::livetv::LIVE_TV_HUB, "Recent channels", &tiles, 1);
         (0..view.hub_count()).map(|i| view.hub(i).unwrap().title.to_owned()).collect::<Vec<_>>()
