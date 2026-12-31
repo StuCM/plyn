@@ -37,6 +37,8 @@ use plx_gfx::gfx::tokens::{rgb8, NEUTRAL_500};
 
 // Cool — blue-leaning: everything that is text, and artwork that has not loaded.
 const COOL_0: [f32; 4] = rgb8(0xf7, 0xfa, 0xfc);
+/// Reflex's accent, `#f4c8b6`.
+const PEACH_200: [f32; 4] = rgb8(0xf4, 0xc8, 0xb6);
 const COOL_50: [f32; 4] = rgb8(0xeb, 0xf0, 0xf7);
 const COOL_150: [f32; 4] = rgb8(0xdb, 0xe0, 0xeb);
 const COOL_200: [f32; 4] = rgb8(0xcd, 0xd3, 0xdd);
@@ -410,7 +412,9 @@ pub mod logo {
 /// pair collapsed onto this one. Both survivors of that collapse are elsewhere and neither is a
 /// control: the warm off-white is [`WASH_WARM`], a page ground; the cool plate is
 /// [`SURFACE_QR_PLATE`], a scan surface.
-pub const ACCENT: [f32; 4] = COOL_0;
+///
+/// Reflex: peach, where upstream has its cool white.
+pub const ACCENT: [f32; 4] = PEACH_200;
 /// Near-black ink/glyphs drawn over [`ACCENT`].
 pub const ACCENT_INK: [f32; 4] = NEUTRAL_950;
 /// Alias for [`ACCENT_INK`] read from the "ink over accent" intent. The one legitimate alias in this

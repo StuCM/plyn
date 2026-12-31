@@ -302,6 +302,8 @@ void main(){
     // `v_gloss` interpolated from `vs_img.vert` rather than re-derived per fragment.
     highp float gloss = clamp(1.0 - v_gloss / 0.34, 0.0, 1.0) * 0.14 * u_focus.x;
     tex = mix(tex, vec3(1.0), clamp(glow * u_focus.x + gloss, 0.0, 1.0));
+    // OUTLINE (Reflex): a solid white band inside the edge, on the same rounded `d`.
+    tex = mix(tex, vec3(1.0), clamp(d + 4.0, 0.0, 1.0) * 0.92 * u_focus.x);
   }
 #endif
   float m = 1.0 - smoothstep(-1.0, 1.0, d);

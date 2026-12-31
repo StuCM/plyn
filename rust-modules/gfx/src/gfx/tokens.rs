@@ -83,6 +83,10 @@ pub const CARD_GLARE_EASE: f32 = 0.16;
 /// over bright artwork needs more contrast than the same hairline over the dark glass track that
 /// `theme::GLASS_RIM_LIGHT` was tuned for.
 pub const CARD_GLARE_A: f32 = 0.45;
+/// OUTLINE (Reflex): the focused tile's white edge, this many px wide inside the tile, so the tile's
+/// size and its neighbours do not move.
+pub const CARD_OUTLINE_PX: f32 = 3.0;
+pub const CARD_OUTLINE_A: f32 = 0.92;
 /// GLOSS (`--card-glass-gloss-focus`): `linear-gradient(160deg, white/.14 0%, transparent 34%)`
 /// over the artwork — a soft top-left sheen on the face, composited under the RIM/GLARE above it.
 pub const CARD_GLOSS_A: f32 = 0.14;

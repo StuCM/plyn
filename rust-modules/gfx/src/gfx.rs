@@ -11817,7 +11817,7 @@ mod tests {
         use crate::gfx::tokens::{
             CARD_GLARE_A, CARD_GLARE_EASE, CARD_GLARE_PX, CARD_GLOSS_A, CARD_GLOSS_DIR,
             CARD_GLOSS_FADE, CARD_GLOW_A, CARD_GLOW_BAND_PX, CARD_GLOW_BOT_A, CARD_GLOW_BOT_PX,
-            CARD_GLOW_TOP_A, CARD_GLOW_TOP_PX,
+            CARD_GLOW_TOP_A, CARD_GLOW_TOP_PX, CARD_OUTLINE_A, CARD_OUTLINE_PX,
         };
         // `shader_code` returns the raw, un-preprocessed file text (it strips comment-only lines,
         // nothing else), so the text inside a `#ifdef PLX_FOCUS` block is present whichever of
@@ -11849,6 +11849,7 @@ mod tests {
             format!("{CARD_GLARE_A} - u_rimcol.a"),
             format!("* {CARD_GLOSS_A}"),
             format!("/ {CARD_GLOSS_FADE}"),
+            format!("clamp(d + {:.1}, 0.0, 1.0) * {CARD_OUTLINE_A}", CARD_OUTLINE_PX + 1.0),
         ] {
             assert!(code.contains(&lit), "fs_img.frag is missing `{lit}` — it has drifted from gfx/tokens.rs");
         }
