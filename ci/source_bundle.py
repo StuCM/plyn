@@ -20,7 +20,7 @@ GPL_SHA256 = "fb981668c18a279e285fc4d83fba1e836cc84dd4daa73c9697d3cfd2d8aca6e0"
 ROOT_FILES = {'Makefile', 'LICENSE', 'LICENSING.md', 'THIRD-PARTY-NOTICES.md',
               'README.md', 'CONTRIBUTING.md', 'DCO', 'PRIVACY.md', 'SECURITY.md',
               'TRADEMARKS.md', '.gitignore', '.gitmodules', 'AGENTS.md', 'CLAUDE.md'}
-ROOT_DIRS = {'src', 'include', 'rust-modules', 'assets', 'ci', 'tools', 'docs', 'tests', 'licenses', 'locales', '.agents', 'mk', 'tizen', 'store'}
+ROOT_DIRS = {'src', 'include', 'rust-modules', 'assets', 'ci', 'tools', 'docs', 'tests', 'licenses', 'locales', '.agents', 'mk', 'tizen', 'store', 'reflex'}
 PKG_FILES = {'OFL.txt', 'OFL-subtitle-fonts.txt', 'appfont.ttf', 'appfont-bold.ttf', 'appfont-cjk.ttf', 'appfont-emoji.ttf', 'le-roots.pem', 'plyn-roots.pem',
              'appfont-arabic.ttf', 'appfont-arabic-bold.ttf', 'appfont-hebrew.ttf', 'appfont-hebrew-bold.ttf',
              'subfont-arimo-bold.ttf', 'subscene-day.jpg', 'subscene-night.jpg', 'subscene-dusk.jpg',
@@ -86,7 +86,8 @@ def allowed(name):
                  (p.suffix == '.ttf' or p.name == 'manifest.json')) or
                 (len(p.parts) == 4 and p.parts[1] == 'resources' and p.name == 'appinfo.json') or
                 name in {'pkg/dev/icon.png', 'pkg/dev/largeIcon.png',
-                         'pkg/nightly/icon.png', 'pkg/nightly/largeIcon.png'})
+                         'pkg/nightly/icon.png', 'pkg/nightly/largeIcon.png',
+                         'pkg/reflex/icon.png', 'pkg/reflex/largeIcon.png', 'pkg/reflex/splash.png'})
     return name.startswith('.github/')
 
 

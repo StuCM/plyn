@@ -191,6 +191,10 @@ APPID        = $(if $(filter stable,$(FLAVOR)),$(APPID_STABLE),$(APPID_STABLE).$
 ifeq ($(STORE),1)
 APPID        = tv.plyn.webos
 endif
+# Reflex is its own app, not a suffix of the stable id (`ci/install-identities.json`).
+ifeq ($(FLAVOR),reflex)
+APPID        = com.stucm.reflex
+endif
 APPDIR       = /media/developer/apps/usr/palm/applications/$(APPID)
 
 # The native storage helper's LS2 service directory, installed by `ci/mkipk.py`'s
@@ -236,6 +240,9 @@ EVENTLOG     = $(RUNDIR)/plxnative-events.log
 APPPORT      = $(if $(filter stable,$(FLAVOR)),8910,$(if $(filter nightly,$(FLAVOR)),8912,8911))
 ifeq ($(STORE),1)
 APPPORT      = 8913
+endif
+ifeq ($(FLAVOR),reflex)
+APPPORT      = 8914
 endif
 
 # The default goal, stated rather than inherited. Make takes the FIRST target in the file, and the
@@ -1363,6 +1370,12 @@ ICONS     = $(if $(filter stable,$(FLAVOR)),pkg/icon.png pkg/largeIcon.png,$(ICO
 ifeq ($(STORE),1)
 ICONS     = pkg/icon.png pkg/largeIcon.png
 endif
+# Reflex's own mark and splash, never upstream's (TRADEMARKS.md).
+SPLASH    = pkg/splash.png
+ifeq ($(FLAVOR),reflex)
+ICONS     = pkg/reflex/icon.png pkg/reflex/largeIcon.png
+SPLASH    = pkg/reflex/splash.png
+endif
 # `pkg/lab.json` is in this list ONLY under LAB=1, and it is the whole handoff between the two
 # halves of the Cloud Lab bridge: `tools/plxnative-lab start` writes it (endpoint, session,
 # secret, certificate pin), and the app reads it out of its own install directory at boot, because
@@ -1376,7 +1389,7 @@ SUBTITLE_FONTS = pkg/subfont-arimo-bold.ttf pkg/OFL-subtitle-fonts.txt
 # The Subtitle style page's sample scenes (Day, Night, Dusk; 1920x1080 JPEG), read from the install
 # directory by the image source (`tex::BUNDLED_PREFIX`).
 SUBTITLE_SCENES = pkg/subscene-day.jpg pkg/subscene-night.jpg pkg/subscene-dusk.jpg
-APP_FILES = $(FEL_PLUGIN) pkg/plxnative $(SENTRY_HANDLER) $(APPINFO) $(ICONS) pkg/splash.png \
+APP_FILES = $(FEL_PLUGIN) pkg/plxnative $(SENTRY_HANDLER) $(APPINFO) $(ICONS) $(SPLASH) \
             pkg/appfont.ttf pkg/appfont-bold.ttf pkg/appfont-cjk.ttf pkg/appfont-emoji.ttf pkg/OFL.txt \
             pkg/appfont-arabic.ttf pkg/appfont-arabic-bold.ttf pkg/appfont-hebrew.ttf pkg/appfont-hebrew-bold.ttf \
             pkg/le-roots.pem $(STORE_FILES) \

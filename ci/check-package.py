@@ -1160,6 +1160,7 @@ FLAVOR = "store" if IS_STORE else next((f for f in flavor.FLAVORS if flavor.app_
 check(FLAVOR is not None, f"the staged id is a known flavour ({PACKAGED_ID})")
 IS_STABLE = FLAVOR == "stable"
 IS_NIGHTLY = FLAVOR == "nightly"
+IS_REFLEX = FLAVOR == "reflex"
 # Read ONCE, here, so every check below that needs "what does RELEASE_LINE say" — the nightly
 # package version's agreement with Cargo.toml, and the dev/nightly reported-version checks further
 # down — reads the same content rather than re-opening the file per check.
@@ -1434,7 +1435,7 @@ if binary.exists():
           "the packaged binary carries a GNU build id (-Wl,--build-id=sha1 is still on the link)")
     DEV_CATALOG = dev_trigger_catalog()
     dev_hits = sorted(name for name in DEV_CATALOG if _catalog_name_in_binary(name, blob))
-    if IS_STABLE or IS_NIGHTLY or IS_STORE:
+    if IS_STABLE or IS_NIGHTLY or IS_STORE or IS_REFLEX:
         # Nightly and store join stable here rather than getting a branch of their own: users install
         # them unattended on a television, and the Makefile's release-guard already refuses to BUILD
         # them without RELEASE=1.
@@ -1451,7 +1452,7 @@ if binary.exists():
     # Internal-only LS2 probe (`com.webos.applicationManager/getForegroundAppInfo`) is gated on
     # `devtriggers`; assert it is absent from every RELEASE / unattended build.
     RELEASE_FORBIDDEN_LS2 = (b"getForegroundAppInfo",)
-    if BUILD == "release" or IS_STABLE or IS_NIGHTLY or IS_STORE:
+    if BUILD == "release" or IS_STABLE or IS_NIGHTLY or IS_STORE or IS_REFLEX:
         ls2_hits = [s.decode() for s in RELEASE_FORBIDDEN_LS2 if s in blob]
         check(not ls2_hits,
               f"the {PACKAGED_ID} binary carries no dev-only LS2 probe URIs"
@@ -1714,7 +1715,7 @@ for badged in ("pkg/dev", "pkg/nightly"):
         continue
     check(png_size(ROOT / badged / "icon.png") == (80, 80), f"{badged}/icon.png is 80x80")
     check(png_size(ROOT / badged / "largeIcon.png") == (130, 130), f"{badged}/largeIcon.png is 130x130")
-    if corner is not None:
+    if corner is not None and not IS_REFLEX:  # reflex declares its own artwork's colour
         # Same rule as above, and the same failure it prevents: iconColor paints the launcher tile
         # BEHIND the icon, so a badge that changed the tile's own background without moving
         # iconColor would draw the debug icon as a hard-edged rectangle in a differently-coloured

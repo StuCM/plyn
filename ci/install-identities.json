@@ -13,5 +13,10 @@
     "name": "nightly",
     "app_id": "com.beb.plxnative.nightly",
     "object_id": "plxstate.night"
+  },
+  {
+    "name": "reflex",
+    "app_id": "com.stucm.reflex",
+    "object_id": "reflex.state"
   }
 ]

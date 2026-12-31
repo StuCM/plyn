@@ -176,7 +176,7 @@ pub(crate) fn capture_fixture() -> ScreenInputs {
         system_face: None,
         watch_party: Default::default(),
         update: Default::default(),
-        update_check_offered: !plx_base::paths::is_store_install(),
+        update_check_offered: !plx_base::paths::is_store_install() && !plx_base::paths::is_reflex_install(),
         preferences: crate::registry::captions::TEST_UNDER_POSTERS.with(|cell| cell.get()).map(|setting|
             session::ProfilePrefs { under_posters: Some(setting), ..Default::default() }) }
 }

@@ -60,6 +60,9 @@ pub const ENV_STEERABLE: bool = cfg!(feature = "sim");
 /// app this process is depends on where it was installed, not on what it was compiled with.
 pub const STABLE_APP_ID: &str = "com.beb.plxnative";
 
+/// Reflex, this fork's own install: an app id of its own rather than a suffix of [`STABLE_APP_ID`].
+pub const REFLEX_APP_ID: &str = "com.stucm.reflex";
+
 /// The webOS Developer Mode install directory of the SHIPPED app (`com.beb.plxnative`).
 ///
 /// A webOS fact kept in `base` for one reason: [`session_candidates`] offers its `auth.json` as a
@@ -137,7 +140,19 @@ fn installed_app_id(exe: &Path) -> Option<String> {
 /// between two installs on one television — the runtime root, the session file, the plex.tv device
 /// name — asks this rather than parsing the id again.
 pub fn flavour() -> Option<&'static str> {
-    app_id().strip_prefix(STABLE_APP_ID)?.strip_prefix('.')
+    flavour_of(app_id())
+}
+
+fn flavour_of(id: &str) -> Option<&str> {
+    if id == REFLEX_APP_ID {
+        return Some("reflex");
+    }
+    id.strip_prefix(STABLE_APP_ID)?.strip_prefix('.')
+}
+
+/// Whether this process is the Reflex install, which upstream's release feed knows nothing about.
+pub fn is_reflex_install() -> bool {
+    app_id() == REFLEX_APP_ID
 }
 
 static IS_STORE_INSTALL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);

@@ -68,6 +68,18 @@ def _release_line_content() -> "str | None":
     return p.read_text() if p.is_file() else None
 
 
+# Reflex, the fork this repository is: what webOS shows of it. The licence and copyright notices stay
+# upstream's, and are shipped with it.
+REFLEX_TITLE = "Reflex"
+REFLEX_VENDOR = "StuCM"
+REFLEX_ICON_COLOR = "#131524"  # the ground of pkg/reflex/*.png, which the launcher tile continues
+REFLEX_CONTROL = {
+    "Maintainer": "StuCM <https://github.com/StuCM/plyn>",
+    "Homepage": "https://github.com/StuCM/plyn",
+    "Description": "Reflex — unofficial native client for Plex on LG webOS, a modified version of Plyn (not affiliated with either)",
+}
+
+
 def app_id(flavor: str) -> str:
     """`com.beb.plxnative` for stable, `com.beb.plxnative.<flavour>` otherwise."""
     if flavor not in FLAVORS:
@@ -108,6 +120,13 @@ def appinfo_for(flavor: str, nightly_date: "str | None" = None) -> dict:
     # at a list — `dev/listApps` and SAM's own dialogs show the title, not the icon. Nightly's own
     # title is a product decision ("Plyn Nightly", capitalised) rather than the bare lowercase
     # suffix debug uses, so it is spelled out rather than titlecased generically.
+    if flavor == "reflex":
+        # A fork may not present itself under upstream's name (TRADEMARKS.md): its own title and
+        # vendor, not a suffix of theirs.
+        a["title"] = REFLEX_TITLE
+        a["vendor"] = REFLEX_VENDOR
+        a["iconColor"] = REFLEX_ICON_COLOR
+        return a
     suffix = "Nightly" if flavor == "nightly" else flavor
     a["title"] = f"{a['title']} {suffix}"
     # NIGHTLY ONLY: the package version itself moves — to the next minor (or next patch, on a
@@ -142,6 +161,11 @@ def control_for(text: str, flavor: str, nightly_date: "str | None" = None) -> st
     out, n = re.subn(r"(?m)^Package: .*$", f"Package: {app_id(flavor)}", text, count=1)
     if n != 1:
         raise SystemExit("control file has no Package: line to re-point")
+    if flavor == "reflex":
+        for field, value in REFLEX_CONTROL.items():
+            out, n = re.subn(rf"(?m)^{field}: .*$", f"{field}: {value}", out, count=1)
+            if n != 1:
+                raise SystemExit(f"control file has no {field}: line to re-point")
     if flavor == "nightly":
         # The one flavour whose PACKAGE version itself moves (see `appinfo_for`) — the control
         # file's `Version:` field has to move with it, or the archive's own two version witnesses
@@ -273,9 +297,26 @@ def _selftest() -> int:
           and 'Some("nightly") => STABLE_PORT + 2,' in cap,
           "capture port: Makefile APPPORT and capture::default_port agree "
           "(stable, debug=+1, nightly=+2)")
-    check(len(FLAVORS) == 3,
-          "the capture-port rule now names debug and nightly explicitly — a FOURTH flavour needs "
-          "a real decision in both capture.rs and the Makefile, the same way nightly just did")
+    check(len(FLAVORS) == 4,
+          "the capture-port rule names debug, nightly and reflex explicitly — a FIFTH flavour needs "
+          "a real decision in both capture.rs and the Makefile")
+    check('Some("reflex") => STABLE_PORT + 4,' in cap
+          and re.search(r"(?m)^ifeq \(\$\(FLAVOR\),reflex\)\nAPPPORT\s*=\s*8914$", mk) is not None,
+          "capture port: reflex is +4 in both places (+3 is the Store build's)")
+
+    # Reflex: its own id in all four spellings, and no upstream name or mark on what webOS shows.
+    reflex = appinfo_for("reflex")
+    check(f'REFLEX_APP_ID: &str = "{reflex["id"]}"' in rust
+          and re.search(rf"(?m)^APPID\s*=\s*{re.escape(reflex['id'])}$", mk) is not None,
+          "reflex app id agrees in install-identities.json, paths.rs and the Makefile")
+    check(f"Package: {reflex['id']}\n" in control_for(tracked_control, "reflex"),
+          "reflex control Package is the reflex id")
+    check({k for k in reflex if reflex[k] != tracked_appinfo.get(k)}
+          == {"id", "title", "vendor", "iconColor"},
+          "reflex moves only the identity fields of the descriptor")
+    check(reflex["title"] == "Reflex" and not re.search(
+          r"p[lł]y[nń]|plxnative", reflex["id"] + reflex["title"] + reflex["vendor"], re.I),
+          "reflex wears none of upstream's names (TRADEMARKS.md)")
 
     # The seven query targets are the FIRST targets in the Makefile, and make takes the first
     # target it sees as the default goal. That made a bare `make` print the flavour and exit 0

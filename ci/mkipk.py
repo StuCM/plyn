@@ -297,8 +297,8 @@ def stage_resources(repo: Path, data: Path, app: dict) -> list:
         shutil.rmtree(dest)
     if not src.is_dir():
         return []
-    if app["id"] == STORE_ID:
-        suffix = ""
+    if app["id"] in (STORE_ID, flavor.app_id("reflex")):
+        suffix = ""  # a title of its own, never the tracked one plus a suffix
     else:
         base_title = json.loads((repo / "pkg" / "appinfo.json").read_text())["title"]
         if not app["title"].startswith(base_title):
@@ -322,7 +322,7 @@ def stage_resources(repo: Path, data: Path, app: dict) -> list:
         # `ensure_ascii=False` keeps the translations readable in the archive, UTF-8 with no BOM is
         # LG's stated requirement for non-Latin text, and the key order is the input file's.
         is_store_app = app["id"] == STORE_ID
-        staged_loc = {**loc, "title": STORE_TITLE if is_store_app else (loc["title"] + suffix)}
+        staged_loc = {**loc, "title": app["title"] if suffix == "" else (loc["title"] + suffix)}
         if is_store_app:
             staged_loc["appDescription"] = STORE_DESCRIPTION
         body = json.dumps(staged_loc, ensure_ascii=False, indent=2) + "\n"

@@ -28,6 +28,7 @@ pub(crate) fn preferred_http_port(flavour: Option<&str>) -> u16 {
     match flavour {
         None => COMPANION_BASE_PORT,              // 32500 (stable)
         Some("debug") => COMPANION_BASE_PORT + 1, // 32501
+        Some("reflex") => COMPANION_BASE_PORT + 4,
         Some(_) => COMPANION_BASE_PORT + 2,       // 32502 (nightly / other)
     }
 }

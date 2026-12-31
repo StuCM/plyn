@@ -1,0 +1,28 @@
+# Reflex
+
+Reflex is a modified version of [Płyń](https://github.com/plyn-tv/plyn), changed since December 2026. It is
+an unofficial client for Plex on LG webOS, and is not affiliated with Płyń, Plex or LG. The code stays under
+GPL-3.0-or-later with upstream's copyright and notices (`LICENSE`, `LICENSING.md`, `THIRD-PARTY-NOTICES.md`).
+Please do not report Reflex's bugs to Płyń.
+
+## How it stays easy to update
+
+- `main` is an exact copy of upstream. All work is on `reflex`.
+- A Reflex page is its own module, joined to upstream's by the few lines a new screen needs.
+- Upstream's files are not moved, renamed or restructured.
+- The name goes on during the build (`reflex/brand.py`), so the committed text stays upstream's.
+
+## What it changes so far
+
+| Change | Where |
+|---|---|
+| App id, title, icon, splash; upstream's update check is off | `ci/flavor.py`, `ci/install-identities.json`, `Makefile`, `pkg/reflex/`, `rust-modules/base/src/paths.rs` |
+| Peach accent, white outline on the focused tile | `rust-modules/ui/src/theme.rs`, `rust-modules/gfx/src/shaders/fs_img.frag` |
+| Discover tab (empty for now) | `rust-modules/screens/src/discover/` |
+
+## Building
+
+`.github/workflows/reflex.yml` builds the package on every push to `reflex` and attaches it to the run with
+the exact source it was built from and FFmpeg's. By hand, on an ARM Linux or Mac host, in a throwaway checkout:
+
+    python3 reflex/brand.py && make RELEASE=1 FLAVOR=reflex && make ipk RELEASE=1 FLAVOR=reflex

@@ -285,7 +285,8 @@ impl UpdateDriver {
     /// Production driver: reads boot version and dev policy, starts async `Load`, and latches `Booted`.
     pub(crate) fn live() -> Self {
         let raw_version = plx_plex::plex::identity::version();
-        let is_store = plx_base::paths::is_store_install();
+        // Upstream's release feed is not Reflex's: like the Store build, it never asks.
+        let is_store = plx_base::paths::is_store_install() || plx_base::paths::is_reflex_install();
         let dev_feed = read_feed_trigger();
         let (init, offered) = Self::boot_init_and_offered(raw_version, is_store, dev_feed.as_deref());
         let dirs = plx_base::paths::update_check_dirs();
