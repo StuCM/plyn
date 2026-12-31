@@ -4634,5 +4634,5 @@ mod home_tab_tests {
 }
 
 pub mod reflex;
-use crate::{discover, home, library}; // the screens `reflex` mounts
+use crate::{discover, home, library, servers}; // the screens `reflex` mounts
 pub(crate) mod sort_info;

@@ -1,5 +1,6 @@
 //! **Reflex: what each page this fork adds is** (`plx_ui::reflex::OwnTab`): its label and its mount.
 //! The screens themselves are named in `registry.rs`, the one file that may (`ci/check-deps.sh`, `sibling`).
+pub use super::library::Listing; // a request's field, for the screens that make it
 use crate::registry::{AppArg, HomeLike, LibraryLike, PageMemory};
 use plx_machine::machine::{EntryId, Host, InstanceId};
 use plx_ui::reflex::OwnTab;
@@ -9,6 +10,7 @@ pub fn label(tab: OwnTab) -> String {
     match tab {
         OwnTab::Discover => plx_os::i18n::msg::reflex_tab_discover().into(),
         OwnTab::Kids => plx_os::i18n::msg::reflex_tab_kids().into(),
+        OwnTab::Servers => plx_os::i18n::msg::reflex_tab_servers().into(),
     }
 }
 
@@ -22,6 +24,7 @@ pub(crate) fn mount<H: Host<Arg = AppArg> + LibraryLike>(
             if let PageMemory::Library(memory) = &ret.memory { page.restore(memory); }
             Box::new(page)
         }
+        OwnTab::Servers => Box::new(super::servers::ServersScreen::new(entry, ret.focus.map(|key| key.elem))),
     }
 }
 
@@ -47,6 +50,7 @@ pub(crate) mod tests {
             let answered = match tab {
                 OwnTab::Discover => super::super::discover::tests::discover_conforms(),
                 OwnTab::Kids => super::super::library::kids_conforms(),
+                OwnTab::Servers => super::super::servers::tests::servers_conforms(),
             };
             assert_eq!(answered, [tab.word()]);
             answered
@@ -80,9 +84,11 @@ pub(crate) mod tests {
     /// of these pages is not refused when they change: move this with them, and take such recordings again.
     #[test]
     fn the_recorded_shapes_are_these() {
-        assert_eq!([super::super::discover::DiscoverScreen::SHAPE, super::super::library::KidsScreen::SHAPE], [
+        assert_eq!([super::super::discover::DiscoverScreen::SHAPE, super::super::library::KidsScreen::SHAPE,
+            super::super::servers::ServersScreen::SHAPE], [
             "DiscoverScreen{entry:u32}",
             "KidsScreen{tab:u32,pad:Option<{then:u32,typed:u32}>,page:RecommendedScreen}",
+            "ServersScreen{entry:u32,open:Option<u32>,sel:u32}",
         ]);
     }
 }

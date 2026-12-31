@@ -152,6 +152,9 @@ INLINE = {  # the Watchlist's marks: Icon::{Bookmark, BookmarkFill, Clock, Serve
   "clock":         lambda: stroke(circ(12, 12, 9) + "M12 7.2V12l3.1 1.9", HW_INLINE),
   # Its server is offline: the read-out's server base, slashed the way wifi-slash is.
   "server-slash":  server_slash,
+  # Reflex: the Servers page on the top bar, the server base alone.
+  "server":        lambda: unary_union([stroke(rrect(3, 3.5, 18, 7, 2) + rrect(3, 13.5, 18, 7, 2), HW_INLINE),
+                                        dot(6.9, 7, 1.15), dot(6.9, 17, 1.15)]),
   # Not on any of your servers: the universal "unavailable" ring-and-bar, at the inline weight.
   "circle-slash":  lambda: stroke(circ(12, 12, 9) + "M5.64 5.64 18.36 18.36", HW_INLINE),
 }

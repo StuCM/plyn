@@ -106,7 +106,7 @@ fn the_top_bar_holds_only_its_own_destinations() {
     let strip: Vec<u32> = w.d.nav.tabs.strip.iter().map(|member| member.elem).collect();
     assert_eq!(strip, vec![base + 4, base, plx_ui::widgets::TAB_KEY_MOVIES, plx_ui::widgets::TAB_KEY_SHOWS,
         OwnTab::Kids.key(), OwnTab::Discover.key(),
-        plx_ui::widgets::TAB_KEY_WATCHLIST, base + 3]);
+        plx_ui::widgets::TAB_KEY_WATCHLIST, base + 3, OwnTab::Servers.key()]);
 }
 
 struct NoPin;

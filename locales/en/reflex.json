@@ -29,6 +29,11 @@
     "description": "Reflex: the Kids tab on the top bar.",
     "translate": false
   },
+  "reflex.tab.servers": {
+    "value": "Servers",
+    "description": "Reflex: the Servers page, its title and the name of its icon on the top bar.",
+    "translate": false
+  },
   "reflex.kids.watch": {
     "value": "Watch",
     "description": "Reflex: the Kids page, the tab over what to watch now.",

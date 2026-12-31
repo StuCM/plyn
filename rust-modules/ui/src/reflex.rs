@@ -8,10 +8,11 @@ use crate::dispatch::STRIP_BASE;
 pub enum OwnTab {
     Discover,
     Kids,
+    Servers,
 }
 
 impl OwnTab {
-    pub const ALL: [OwnTab; 2] = [OwnTab::Discover, OwnTab::Kids];
+    pub const ALL: [OwnTab; 3] = [OwnTab::Discover, OwnTab::Kids, OwnTab::Servers];
 
     /// Clear of the strip keys upstream allocates forward from `STRIP_BASE`.
     pub const FIRST_KEY: u32 = STRIP_BASE + 16;
@@ -35,6 +36,7 @@ impl OwnTab {
         match self {
             OwnTab::Discover => "discover",
             OwnTab::Kids => "kids",
+            OwnTab::Servers => "servers",
         }
     }
 }
@@ -43,6 +45,7 @@ impl OwnTab {
 pub(crate) const STRIP_NAMES: &[(u32, &str)] = &[
     (OwnTab::Discover.key(), OwnTab::Discover.word()),
     (OwnTab::Kids.key(), OwnTab::Kids.word()),
+    (OwnTab::Servers.key(), OwnTab::Servers.word()),
 ];
 
 /// A key or a name upstream comes to allocate itself fails the build here.
@@ -62,7 +65,8 @@ mod tests {
     /// The values the recordings and the television's saved state already carry.
     #[test]
     fn a_page_keeps_its_key_its_id_and_its_name() {
-        let golden = [(OwnTab::Discover, STRIP_BASE + 16, 500, "discover"), (OwnTab::Kids, STRIP_BASE + 17, 501, "kids")];
+        let golden = [(OwnTab::Discover, STRIP_BASE + 16, 500, "discover"), (OwnTab::Kids, STRIP_BASE + 17, 501, "kids"),
+            (OwnTab::Servers, STRIP_BASE + 18, 502, "servers")];
         assert_eq!(golden.map(|(tab, ..)| tab), OwnTab::ALL);
         for (tab, key, id, word) in golden {
             assert_eq!((tab.key(), tab.id(), tab.word()), (key, id, word));

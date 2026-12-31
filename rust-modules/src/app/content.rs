@@ -1314,6 +1314,7 @@ pub(crate) fn library_navigation(
     ret: ReturnState<u32, PageMemory>,
 ) -> Option<ReturnState<u32, PageMemory>> {
     use plx_screens::registry::LibraryReq;
+    let ret = super::bridge::reflex::over_servers(pages, rig, request, ret)?;
     match request {
         LibraryReq::OpenListing { listing, section } => {
             use plx_screens::library::Listing;

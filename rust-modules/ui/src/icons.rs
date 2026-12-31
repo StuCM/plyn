@@ -254,6 +254,7 @@ pub enum Icon {
     Sort,
     /// Permanent deletion, distinct from the reversible Remove actions' X.
     Trash,
+    Server, // Reflex: the Servers page
 }
 
 /// **Where a mark's INK sits inside its 24-unit viewBox**, as `(left, right)` fractions — and
@@ -377,6 +378,7 @@ fn src(id: Icon) -> &'static str {
         Icon::BookmarkFill => include_str!("../../../assets/icons/bookmark-fill.svg"),
         Icon::Clock => include_str!("../../../assets/icons/clock.svg"),
         Icon::ServerSlash => include_str!("../../../assets/icons/server-slash.svg"),
+        Icon::Server => include_str!("../../../assets/icons/server.svg"),
         Icon::CircleSlash => include_str!("../../../assets/icons/circle-slash.svg"),
         Icon::Sort => include_str!("../../../assets/icons/sort.svg"),
     }

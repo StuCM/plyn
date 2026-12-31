@@ -1855,6 +1855,7 @@ impl Bridge<'_> {
         // cold-start picker's mount `Enter` was composed with it and seated focus on a pill, and
         // the next frame's reconcile clamped that foreign key to the picker's LAST avatar.
         let route = d.top_or_mounting_arg().cloned().unwrap_or(AppArg::Home);
+        let route = reflex::bar_route(d, &route);
         let route = &route;
         if wears_tab_bar(route) {
             let live_tv = self.livetv_available();
@@ -4277,6 +4278,7 @@ impl Rig<AppHost> for Bridge<'_> {
         plx_ui::screen::NavPresentation::from_transition(
             nav.tabs.stack.page_alpha(), nav.tabs.stack.chrome_alpha(),
             nav.tabs.stack.pending_dest()
+                .filter(|arg| !reflex::opening_in_servers(self, nav, arg))
                 .and_then(|arg| pill_of_arg(arg, self.retained.directory.view(), self.livetv_available()))
                 .map(|tab| tab as u32),
             self.retained.blur_dissolve,
