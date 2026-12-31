@@ -18,6 +18,7 @@ Please do not report Reflex's bugs to Płyń.
 |---|---|
 | App id, title, icon, splash; upstream's update check is off | `ci/flavor.py`, `ci/install-identities.json`, `Makefile`, `pkg/reflex/`, `rust-modules/base/src/paths.rs` |
 | Peach accent, white outline on the focused tile | `rust-modules/ui/src/theme.rs`, `rust-modules/gfx/src/shaders/fs_img.frag` |
+| A 4K file is played as it is or refused, never converted | `rust-modules/media/src/route/four_k.rs`, switched on in `rust-modules/src/app/boot.rs` |
 | Discover tab (empty for now) | `rust-modules/screens/src/discover/` |
 
 ## Building

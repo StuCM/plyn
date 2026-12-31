@@ -1659,6 +1659,8 @@ pub struct ResolveEnv {
     pub quality: Quality,
     /// Captured with the quality preference; never re-read by a worker.
     pub direct_play_mode: DirectPlayMode,
+    /// Reflex: a 4K file resolves as if `direct_play_mode` were Forced (`route::four_k`).
+    pub never_convert_four_k: bool,
     /// The seated profile's Dolby Vision setting, captured with the direct-play mode for the same
     /// reason: the worker must not read the cell the main thread moves. `Off` plans as an
     /// `Unsupported` set ([`DolbyVisionMode::gate`]): no node is sent, a stream with a
@@ -2224,8 +2226,6 @@ pub(super) fn build_stream(off: &plx_base::task::OffFrame, rk: &str, part: &str,
             return Plan { verdict: Some(PlayVerdict::DirectPlayDisabled), ..base_plan() };
         }
         let Some(client) = client else { return base_plan() };
-        let forced = env.direct_play_mode == DirectPlayMode::Forced;
-        let playback_quality = if forced { Quality::Original } else { env.quality };
         let session = new_sess(rk);
         let new_plan = || Plan { sess: session.clone(), ..base_plan() };
         let queue = if !rk.is_empty() && !env.preview {
@@ -2286,6 +2286,11 @@ pub(super) fn build_stream(off: &plx_base::task::OffFrame, rk: &str, part: &str,
                                  playing: Option<plx_data::metadata::PlayingItem>,
                                  played: Option<plx_data::metadata::PlayedVersion>,
                                  uri_original_only: bool| -> Plan {
+            let four_k = super::four_k::never_convert(env, playing.as_ref());
+            let env = four_k.as_ref().unwrap_or(env);
+            let forced = env.direct_play_mode == DirectPlayMode::Forced;
+            let playback_quality = if forced { Quality::Original } else { env.quality };
+            plan.direct_play_mode = env.direct_play_mode;
             if let (Some(want), None) = (env.version, played.as_ref()) {
                 crate::player::log(&format!("route: version {} is gone from the item; playing the default", want.0));
             }

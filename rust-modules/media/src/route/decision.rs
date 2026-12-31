@@ -13001,6 +13001,7 @@ impl ResolveEnv {
             version: None,
             quality: quality(),
             direct_play_mode: direct_play_mode(),
+            never_convert_four_k: super::four_k::never_converts_four_k(),
             dolby_vision_mode: dolby_vision_mode(),
             uri_engine: uri_engine(),
             receiver_audio: receiver_audio(),
@@ -18789,6 +18790,10 @@ mod resolve_route_tests;
 #[cfg(test)]
 #[path = "decision_plan_tests.rs"]
 mod plan_tests;
+
+#[cfg(test)]
+#[path = "decision_four_k_tests.rs"]
+mod four_k_tests;
 
 #[cfg(test)]
 #[path = "decision_version_tests.rs"]

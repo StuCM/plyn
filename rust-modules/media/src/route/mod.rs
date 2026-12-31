@@ -22,6 +22,8 @@ pub use queue_navigation::{
 };
 pub use link_probe::{PartProbe, PartThroughput, SideLinkPort};
 mod flight;
+mod four_k;
+pub use four_k::{is_four_k, never_convert_four_k, never_converts_four_k};
 mod plan;
 mod prefs;
 pub mod receiver;
