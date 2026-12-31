@@ -372,7 +372,7 @@ impl Write {
         match self {
             Write::Watched => ViewFact::Watched(true),
             Write::Unwatched => ViewFact::Watched(false),
-            Write::RemoveFromDeck => ViewFact::LeftDeck,
+            Write::RemoveFromDeck | Write::RemoveTitleFromDecks => ViewFact::LeftDeck,
         }
     }
 }
@@ -386,9 +386,17 @@ pub enum Write {
     Unwatched,
     /// `PUT /actions/removeFromContinueWatching` — HIDE from the deck, keeping the resume point.
     RemoveFromDeck,
+    /// Reflex: [`Write::RemoveFromDeck`] on every server holding the title, because one tile stood
+    /// for them all (`crate::one_title`): the copy left behind would take the tile's place.
+    RemoveTitleFromDecks,
 }
 
 impl Write {
+    /// The write a press makes: a removal is the title's while titles are folded across servers.
+    fn pressed(self) -> Self {
+        if self == Write::RemoveFromDeck && crate::one_title::on() { Write::RemoveTitleFromDecks } else { self }
+    }
+
     /// The toggle this write belongs to. [`coalesce`] replaces a queued write only within one
     /// family: Watched and Unwatched are two ends of ONE control, so a later press supersedes an
     /// earlier one, while a deck removal is a different decision about the same item and must not
@@ -396,7 +404,7 @@ impl Write {
     fn family(self) -> u8 {
         match self {
             Write::Watched | Write::Unwatched => 0,
-            Write::RemoveFromDeck => 1,
+            Write::RemoveFromDeck | Write::RemoveTitleFromDecks => 1,
         }
     }
 
@@ -405,7 +413,7 @@ impl Write {
     /// Watched/Unwatched are a claim about the title, so they fan out (see the module doc); a deck
     /// removal is a per-server surface and stays on the machine it was pressed on.
     fn propagates(self) -> bool {
-        matches!(self, Write::Watched | Write::Unwatched)
+        matches!(self, Write::Watched | Write::Unwatched | Write::RemoveTitleFromDecks)
     }
 
     /// Perform it. WORKER THREAD — `c` was resolved by the runner, through the key the step named.
@@ -413,7 +421,7 @@ impl Write {
         match self {
             Write::Watched => c.scrobble(rk),
             Write::Unwatched => c.unscrobble(rk),
-            Write::RemoveFromDeck => c.remove_from_continue_watching(rk),
+            Write::RemoveFromDeck | Write::RemoveTitleFromDecks => c.remove_from_continue_watching(rk),
         }
     }
 
@@ -421,7 +429,7 @@ impl Write {
         match self {
             Write::Watched => "watched",
             Write::Unwatched => "unwatched",
-            Write::RemoveFromDeck => "deck-remove",
+            Write::RemoveFromDeck | Write::RemoveTitleFromDecks => "deck-remove",
         }
     }
 }
@@ -703,6 +711,7 @@ impl ViewStateState {
         ));
         return crate::stores::StoreOutcome::default();
     };
+    let w = w.pressed();
     // OPTIMISTIC, before the request: the press must land on the panel now, not one WAN round trip
     // from now. Only THIS copy — the other sources' keys are not known until the fan-out resolves
     // them, which is what [`pump`] finishes the job with.
@@ -2363,6 +2372,17 @@ mod tests {
             !Write::RemoveFromDeck.propagates(),
             "the deck is one server's own surface"
         );
+    }
+
+    /// Reflex: one tile stands for every copy, so removing it removes them all.
+    #[test]
+    fn a_deck_removal_follows_the_title_while_reflex_folds_titles() {
+        assert_eq!(Write::RemoveFromDeck.pressed(), Write::RemoveFromDeck);
+        crate::one_title::show(true);
+        let (removal, watched) = (Write::RemoveFromDeck.pressed(), Write::Watched.pressed());
+        crate::one_title::show(false);
+        assert!(removal.propagates() && removal.fact() == ViewFact::LeftDeck);
+        assert_eq!(watched, Write::Watched);
     }
 
     /// The EDIT the landing applies to a fanned-out copy: the same local flip the press made for

@@ -29,6 +29,7 @@ use crate::pms::{item_pinned, CwItem, PmsMovie};
 /// The show an episode card groups under; `None` for anything else, which never groups (a movie, a
 /// season, an episode whose server named no decodable show guid).
 pub(crate) fn key_of(m: &PmsMovie) -> Option<[u8; 12]> {
+    if m.kind == 0 && crate::one_title::on() { return m.guid; }
     if m.kind == 3 { m.show_guid } else { None }
 }
 
@@ -200,6 +201,23 @@ mod tests {
         let (a, b) = (held(vec![card(0, "m", 0, Some(SHOW), true, 5)]), held(vec![card(1, "m", 0, Some(SHOW), true, 5)]));
         assert!(a.copies.is_empty() && b.copies.is_empty(), "a movie has no group");
         assert_eq!(key_of(&card(0, "m", 0, Some(SHOW), true, 5).m), None);
+    }
+
+    /// Reflex: with its switch on, a film groups by its own id as a show does.
+    #[test]
+    fn a_film_two_servers_list_is_one_tile_while_reflex_asks_for_it() {
+        crate::one_title::show(true);
+        let film = |slot, rk: &str, viewed| {
+            let mut c = card(slot, rk, 0, None, true, viewed);
+            c.m = Arc::new(PmsMovie { guid: Some(SHOW), ..(*c.m).clone() });
+            c
+        };
+        let (own, theirs) = (film(0, "own", 5), film(1, "theirs", 9));
+        let (a, b) = (held(vec![own.clone()]), held(vec![theirs.clone()]));
+        let roster = [Source { held: &a, eligible: true }, Source { held: &b, eligible: true }];
+        let shown: Vec<String> = present(vec![((), &theirs), ((), &own)], &roster, &[]).into_iter().map(|(_, c)| c.m.rk.clone()).collect();
+        crate::one_title::show(false);
+        assert_eq!(shown, ["own"]);
     }
 
     #[test]

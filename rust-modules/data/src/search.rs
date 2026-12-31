@@ -1702,6 +1702,10 @@ fn merge_refs(sources: &[&Source], favs: &[(ServerId, i64, bool)], los: &[usize;
                         continue;
                     }
                 }
+                // Reflex: and the same title on two servers is one title
+                if let Item::Media(m) = it {
+                    if crate::one_title::held(items.iter().filter_map(|e| match e { Item::Media(p) => Some(p), _ => None }), m) { continue; }
+                }
                 items.push(it.clone());
             }
         }
