@@ -74,7 +74,7 @@ REFLEX_TITLE = "Reflex"
 REFLEX_VENDOR = "StuCM"
 REFLEX_ICON_COLOR = "#131524"  # the ground of pkg/reflex/*.png, which the launcher tile continues
 REFLEX_CONTROL = {
-    "Maintainer": "StuCM <https://github.com/StuCM/plyn>",
+    "Maintainer": "StuCM <StuCM@users.noreply.github.com>",
     "Homepage": "https://github.com/StuCM/plyn",
     "Description": "Reflex — unofficial native client for Plex on LG webOS, a modified version of Plyn (not affiliated with either)",
 }
