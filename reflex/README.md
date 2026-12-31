@@ -41,6 +41,15 @@ Please do not report Reflex's bugs to Płyń.
 | Servers icon at the end of the bar: the servers, then one server's libraries (favourites or not, Other Videos too), then upstream's grid over the page | `rust-modules/screens/src/servers/` (page), `src/app/reflex.rs` (`over_servers`, `bar_route`, `opening_in_servers`), `assets/icons/server.svg` (upstream's badged server mark without the badge, `tools/readout-glyphs.py`), hooks in `ui/src/icons.rs`, `src/app/content.rs`, `bridge.rs`, and the page slot; tests in `servers/tests.rs`, `src/app/reflex_servers_tests.rs` |
 | Discover tab (empty for now) | `rust-modules/screens/src/discover/`, and the page slot |
 
+## Putting it on the TV
+
+    sh reflex/deploy.sh          # newest finished build: download, install, open
+    sh reflex/deploy.sh wait     # the same, once the build now running has finished
+    TV=lounge sh reflex/deploy.sh
+
+It needs `gh` (signed in), `unzip` and `ares-install` with the TV set up as `tv`. `list`, `open`, `close`, a
+build number and a local `.ipk` work too: see the top of the script.
+
 ## Building
 
 `.github/workflows/reflex.yml` builds the package on every push to `reflex` and attaches it to the run with
