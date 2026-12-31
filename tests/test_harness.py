@@ -11756,7 +11756,7 @@ class FpsMock(unittest.TestCase):
                                  "hero-pong", "grid-pong", "home-idle-art", "home-idle-black", "home-idle", "home-deck-fade-idle", "item-menu", "library-scroll",
                                  "library-idle", "collection-page", "person-page", "search-type",
                                  "show-detail", "home-hold", "collection-hold", "home-tap",
-                                 "collection-tap", "watchlist-idle", "catalog-idle",
+                                 "collection-tap", "watchlist-idle", "discover-idle", "catalog-idle",
                                  "fixed-480p-reencode-declaration",
                                  "boost-remux-declares-source-rate"})
         self.assertEqual(len(runnable) + len(skipped), len(self.scenes))

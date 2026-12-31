@@ -1152,6 +1152,20 @@
       "comment": "The Watchlist page settled: plxnative-watchlist boots onto it. The page reads the discover host, not the PMS, so this scene only sees the synthetic watchlist when the television is booted with `tools/tv-session.sh up --guest --mock --mock-plextv=PORT` (which arms plxnative-discover at the mock too); without that tunnel the page settles on its unavailable read-out, which is also a still screen. It never reads a household's list while the mock is armed. search-idle's twin for this page: a landed list with its posters in is a still screen and must take ui::idle's present gate to the keepalive, while loop_floor keeps a wedged loop from passing by presenting nothing. No fps_floor and no key walk yet; the page's own ceiling is a first reading and is to be MEASURED on the television under the TV lock (`./tests/run.py --fps --mock --filter watchlist-idle`, after `make ARM_PROFILE=release deploy`) before it is trusted."
     },
     {
+      "name": "discover-idle",
+      "tier": "ui",
+      "route": "discover",
+      "loop_floor": 30,
+      "fps_ceiling": 5,
+      "run_secs": 22,
+      "warmup_s": 8,
+      "triggers": {
+        "plxnative-discover-page": true
+      },
+      "mock": {},
+      "comment": "Reflex's Discover page settled: a still page must stop presenting. watchlist-idle's twin; NOT YET MEASURED on the television."
+    },
+    {
       "name": "catalog-idle",
       "tier": "ui",
       "route": "catalog",

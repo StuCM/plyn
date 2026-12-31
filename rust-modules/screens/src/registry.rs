@@ -485,11 +485,13 @@ pub enum HomeTab {
     Search,
     /// The server's Live TV channels (`screens::livetv`), after the library type pills.
     LiveTv,
+    /// Reflex's Discover page (`screens::discover`), before the Watchlist mark.
+    Discover,
 }
 
 impl HomeTab {
     /// Every destination, for a test that walks the strip.
-    pub const ALL: [HomeTab; 7] = [
+    pub const ALL: [HomeTab; 8] = [
         HomeTab::Home,
         HomeTab::Movies,
         HomeTab::Shows,
@@ -497,6 +499,7 @@ impl HomeTab {
         HomeTab::Watchlist,
         HomeTab::Search,
         HomeTab::LiveTv,
+        HomeTab::Discover,
     ];
 
     #[cfg(test)]
@@ -509,6 +512,7 @@ impl HomeTab {
             HomeTab::Watchlist => 4,
             HomeTab::Search => 5,
             HomeTab::LiveTv => 6,
+            HomeTab::Discover => 7,
         }
     }
 
@@ -525,6 +529,7 @@ impl HomeTab {
             HomeTab::Watchlist => keys::TAB_KEY_WATCHLIST,
             HomeTab::Search => keys::TAB_KEY_SEARCH,
             HomeTab::LiveTv => keys::TAB_KEY_LIVETV,
+            HomeTab::Discover => keys::TAB_KEY_DISCOVER,
         }
     }
 
@@ -542,7 +547,7 @@ impl HomeTab {
             HomeTab::Movies => Some(SecKind::Movie),
             HomeTab::Shows => Some(SecKind::Show),
             HomeTab::Videos => Some(SecKind::Video),
-            HomeTab::Home | HomeTab::LiveTv | HomeTab::Watchlist | HomeTab::Search => None,
+            HomeTab::Home | HomeTab::LiveTv | HomeTab::Discover | HomeTab::Watchlist | HomeTab::Search => None,
         }
     }
 
@@ -2734,6 +2739,8 @@ pub mod page_id {
     pub const LIBRARY_RECOMMENDED: ScreenId = ScreenId(29);
     /// 31, forward of the Versions panel's 30: the Live TV page.
     pub const LIVETV: ScreenId = ScreenId(31);
+    /// Reflex's pages start at 500, clear of upstream's forward allocation and of `Extension`'s 1000.
+    pub const DISCOVER: ScreenId = ScreenId(500);
 }
 
 /// **A screen argument: everything the container needs to mount one screen, and nothing else.**
@@ -2850,6 +2857,8 @@ pub enum AppArg {
     /// The Live TV page (`screens::livetv`): a PEER of Home on the strip. It carries nothing — the
     /// channels are the Live TV store's (`plx_data::livetv`).
     LiveTv,
+    /// Reflex's Discover page (`screens::discover`): a PEER of Home on the strip. It carries nothing.
+    Discover,
     /// Playback. Its panels are NOT here — they are entries on the player page's own
     /// `ModalStack` ([`Self::PlayerOverlay`]), and the container owns which one is up.
     Player,
@@ -2892,6 +2901,7 @@ impl AppArg {
             Self::Search => ("search", Content),
             Self::Watchlist => ("watchlist", Content),
             Self::LiveTv => ("livetv", Content),
+            Self::Discover => ("discover", Content),
             Self::Player => ("player", Player),
             Self::Content(ContentArg::Detail { .. }) => ("detail", Content),
             Self::Content(ContentArg::Person { .. } | ContentArg::Filmography { .. }) => ("person", Content),
@@ -2937,7 +2947,7 @@ pub const ARG_SHAPE: &str = "AppArg{Login,Profiles,Onboard,Home,Library,LibraryC
      ItemMenu{sid:u32,rk:str,kind:{Card{from_deck:bool,type:u32},Episode{mark:u32},Season{mark:u32},Catalog{state:u32},WatchlistAdd{hex:str},HeroOverflow{rows:len,delete:Option<{kind:u32,rk:str,title:str,show_rk:str}>}},\
      host:u32,focus:Option<{entry:u32,elem:u32}>,anchor:[u32;4],loaded_episode:bool,from_home:bool,catalog:Option<{guid:str}>},\
      WatchlistMenu{host:u32,options:{type:u32,sort:u32,descending:bool,show:u32},anchor:[u32;4]},\
-     Extension(u32)}";
+     Extension(u32),Discover}";
 
 /// Append-only page samples for heartbeat/scenario validation. Adding an ordinary screen
 /// extends this registration census here, never a central application test table.
@@ -2954,7 +2964,7 @@ pub fn every_page_arg() -> Vec<AppArg> {
         AppArg::Content(ContentArg::Collection(plx_plex::plex::collections::CollectionRef::by_tag(sid, 0, 1, ""))),
         AppArg::Content(ContentArg::Catalog { hex: [0; 12] }),
         AppArg::Search, AppArg::Watchlist, AppArg::Player, AppArg::LiveTv,
-        AppArg::Extension(0),
+        AppArg::Discover, AppArg::Extension(0),
     ]
 }
 
@@ -3007,6 +3017,8 @@ impl LogicalState for AppArg {
             Self::LibraryRecommended { section } => { c.u32(0).u32(13).u32(*section); }
             // 14, forward of Recommended's 13.
             Self::LiveTv => { c.u32(0).u32(14); }
+            // 500: Reflex's page tags, for `page_id::DISCOVER`'s reason.
+            Self::Discover => { c.u32(0).u32(500); }
             Self::Content(arg) => { c.u32(1); arg.write(c); }
             Self::Settings(page) => { c.u32(2); page.write(c); }
             Self::FirstRunConsent(stage) => { c.u32(3).u8(*stage); }
@@ -3024,7 +3036,7 @@ impl plx_ui::screen::ScreenArg for AppArg {
     /// them fade the bar with the page.
     fn chrome(&self) -> Chrome {
         match self {
-            AppArg::Home | AppArg::Library | AppArg::Search | AppArg::Watchlist | AppArg::LiveTv => Chrome::TabBar,
+            AppArg::Home | AppArg::Library | AppArg::Search | AppArg::Watchlist | AppArg::LiveTv | AppArg::Discover => Chrome::TabBar,
             // The two sub-pages of a library keep the bar, as the Library they are pushed over.
             AppArg::LibraryCollections { .. } | AppArg::LibraryRecommended { .. } => Chrome::TabBar,
             AppArg::Login
@@ -3091,6 +3103,7 @@ impl plx_ui::screen::ScreenArg for AppArg {
             AppArg::LibraryCollections { .. } => page_id::LIBRARY_COLLECTIONS.0,
             AppArg::LibraryRecommended { .. } => page_id::LIBRARY_RECOMMENDED.0,
             AppArg::LiveTv => page_id::LIVETV.0,
+            AppArg::Discover => page_id::DISCOVER.0,
             AppArg::Search => page_id::SEARCH.0,
             AppArg::Player => 11,
             // The ROOT payload is a boot address, not an identity: one Settings surface and one
@@ -3365,6 +3378,7 @@ where
             AppArg::Watchlist => Box::new(crate::watchlist::page::WatchlistScreen::loading(entry)),
             // The page reads the Live TV store independently of Home's catalog.
             AppArg::LiveTv => Box::new(crate::livetv::LiveTvScreen::new(entry)),
+            AppArg::Discover => Box::new(crate::discover::DiscoverScreen::new(entry)),
             // Phase 9: the player is an OWNED screen — the instance that holds the HUD, the scrub
             // gesture, the held-key timer, the control row's springs and the Up Next countdown,
             // and that answers `RenderStrategy::VideoPlane`. Its transport is pinned from the
@@ -3578,6 +3592,7 @@ pub fn every_surface_arg() -> Vec<AppArg> {
             | AppArg::Search
             | AppArg::Watchlist
             | AppArg::LiveTv
+            | AppArg::Discover
             | AppArg::Player
             | AppArg::Content(_)
             | AppArg::Extension(_) => {
@@ -3652,6 +3667,7 @@ pub const SCREEN_SHAPES: &[&str] = &[
     crate::livetv::filter_menu::SHAPE,
     "Extension{kind:u32}",
     crate::account_menu::update_panel::SHAPE,
+    crate::discover::DiscoverScreen::SHAPE,
 ];
 
 /// The pin over [`SCREEN_SHAPES`] — bump it in the same edit that adds an entry, and say why.
@@ -3895,7 +3911,9 @@ pub const SCREEN_SHAPES: &[&str] = &[
 // Previous pin: 0x4987_1f2b_9eb5_3126.
 // In-app update fallback sheet (#1607): add `AppArg::UpdatePanel` (`ARG_SHAPE`) and `account_menu::update_panel::SHAPE` (`SCREEN_SHAPES`).
 // Previous pin: 0x7170_e872_96a3_c48a.
-const SCREEN_SHAPES_PIN: u64 = 0x93aa_44dc_567d_ab42;
+// Reflex's Discover page: add `AppArg::Discover` (`ARG_SHAPE`) and `DiscoverScreen::SHAPE` (`SCREEN_SHAPES`).
+// Previous pin: 0x93aa_44dc_567d_ab42.
+const SCREEN_SHAPES_PIN: u64 = 0x1527_f5a4_43d4_d97f;
 
 #[cfg(test)]
 mod arg_tests {
@@ -3927,7 +3945,7 @@ mod arg_tests {
         args.extend([
             AppArg::Login, AppArg::Profiles, AppArg::Onboard, AppArg::Home, AppArg::Library,
             AppArg::LibraryCollections { section: 0 }, AppArg::LibraryRecommended { section: 0 },
-            AppArg::Search, AppArg::Watchlist, AppArg::LiveTv, AppArg::Player,
+            AppArg::Search, AppArg::Watchlist, AppArg::LiveTv, AppArg::Discover, AppArg::Player,
         ]);
         for (i, a) in args.iter().enumerate() {
             for b in args.iter().skip(i + 1) {
@@ -3990,6 +4008,7 @@ mod arg_tests {
             AppArg::Search,
             AppArg::Watchlist,
             AppArg::LiveTv,
+            AppArg::Discover,
         ] {
             assert!((r.chrome() == Chrome::TabBar), "a bar-wearing page carries the chip");
         }
@@ -4291,6 +4310,7 @@ mod a11y_coverage_tests {
             AppArg::Search => Covered("Search", crate::search::cards_harness::search_conforms),
             AppArg::Watchlist => Covered("Watchlist", crate::watchlist::page_tests::watchlist_conforms),
             AppArg::LiveTv => Covered("LiveTv", crate::livetv::cards_harness::livetv_conforms),
+            AppArg::Discover => Covered("Discover", crate::discover::tests::discover_conforms),
             AppArg::Player => Covered("Player", crate::player::step_ladder_tests::player_conforms),
             AppArg::Content(content) => match content {
                 ContentArg::Detail { .. } => Covered("Content::Detail", crate::detail::tests::detail_conforms),
@@ -4339,7 +4359,7 @@ mod a11y_coverage_tests {
     /// How many leaf arms the table has: the length of the census `every_arm()` builds, one entry per leaf arm of
     /// [`coverage`]. A new arm fails [`coverage`] to compile, and then this to pass until the census
     /// below holds it too.
-    const ARMS: usize = 59;
+    const ARMS: usize = 60;
 
     /// **A value of every leaf arm** the table names: the registry's own page and surface censuses, plus
     /// the arms those leave out (Filmography and every Settings page).
@@ -4569,6 +4589,7 @@ mod home_tab_tests {
             (HomeTab::Search, STRIP_BASE + 3),
             (HomeTab::Watchlist, STRIP_BASE + 5),
             (HomeTab::LiveTv, STRIP_BASE + 6),
+            (HomeTab::Discover, STRIP_BASE + 16),
         ];
         for (tab, key) in golden {
             assert_eq!(tab.strip_key(), key, "{tab:?}");

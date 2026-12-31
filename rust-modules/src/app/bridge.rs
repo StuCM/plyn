@@ -1852,6 +1852,7 @@ impl Bridge<'_> {
                 AppArg::Search => plx_ui::widgets::TAB_KEY_SEARCH,
                 AppArg::Watchlist => plx_ui::widgets::TAB_KEY_WATCHLIST,
                 AppArg::LiveTv if live_tv => plx_ui::widgets::TAB_KEY_LIVETV,
+                AppArg::Discover => plx_ui::widgets::TAB_KEY_DISCOVER,
                 _ => plx_screens::home::STRIP_HOME_ELEM,
             });
             if let Some(io) = &self.retained.home_io {
@@ -6228,6 +6229,7 @@ fn pill_of_arg(arg: &AppArg, directory: plx_data::stores::browse::DirectoryView<
         AppArg::Search => pill_of(directory, live_tv, Pill::Search),
         AppArg::Watchlist => pill_of(directory, live_tv, Pill::Watchlist),
         AppArg::LiveTv => pill_of(directory, live_tv, Pill::LiveTv),
+        AppArg::Discover => pill_of(directory, live_tv, Pill::Discover),
         // The grid and the two pages its header pushes (Collections, Recommended) are all the
         // library's: they select its type's pill, the pill they were opened from.
         arg if arg.is_library_family() => {
@@ -6317,6 +6319,7 @@ pub(crate) fn nav_tab(
         HomeTab::Search => AppArg::Search,
         HomeTab::Watchlist => AppArg::Watchlist,
         HomeTab::LiveTv => AppArg::LiveTv,
+        HomeTab::Discover => AppArg::Discover,
     };
     nav_peer(d, arg, ret);
 }
