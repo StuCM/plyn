@@ -2520,6 +2520,7 @@ impl<H: ContentLike + crate::registry::MetadataLike + PlayerLike> Machine<H> for
                     if let Some(detail) = self.detail(meta) {
                         self.season_metrics.update(detail, cx.measure);
                         self.about_rows.update(detail);
+                        hero::own_pills::arrived(detail);
                     }
                 }
                 self.pump_restore(meta, fx);
@@ -5265,6 +5266,7 @@ impl DetailScreen {
     ) {
         let Some(d) = self.detail(meta) else { return };
         let rk = d.play_rk();
+        if let Some(copy) = hero::own_pills::other_copy(meta, d, media) { return self.content(fx, ContentReq::Present(copy)); }
         if !hero_versions(d).iter().any(|v| v.id == media) && !hero::own_pills::offers(d, media) {
             return;
         }

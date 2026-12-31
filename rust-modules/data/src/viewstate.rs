@@ -1210,7 +1210,7 @@ fn fan_out(
     w: Write,
 ) -> Vec<(ServerId, String)> {
     let sources: Vec<ServerId> = keys.slots().collect();
-    if sources.len() < 2 {
+    if sources.len() < 2 && w != Write::RemoveTitleFromDecks {
         // A one-server install pays NOTHING for this feature: no guid lookup, no query, no line in
         // the log. Checked before the lookup below for exactly that reason.
         return Vec::new();

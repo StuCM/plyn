@@ -71,6 +71,22 @@ fn of_two_copies_the_first_librarys_is_shown() {
     assert!(items.iter().filter(|m| m.rk.parse::<usize>().unwrap() % 6 == 0).all(|m| m.sid == libs[0].sid));
 }
 
+/// One server's HD and 4K libraries hold the same films, a second server holds them too, and the HD library
+/// has an edition of its first. The answers name no library, as a server's may not.
+#[test]
+fn two_libraries_of_one_server_are_one_list_too() {
+    fn page(ask: &Ask) -> Option<Rows> {
+        let mut all: Vec<Metadata> = (0..5).map(film).collect();
+        if ask.library.section == 1 && ask.library.sid.raw() == 60 { all.insert(1, Metadata { rating_key: "cut".into(), ..film(0) }); }
+        let total = all.len();
+        Some((all.into_iter().skip(ask.start).take(ask.size).collect(), total))
+    }
+    let libs = [server(60, false), Library { section: 2, ..server(60, false) }, server(61, false)];
+    let (items, total) = got(Walk::new(&libs, "", &[]).page(0, &reads(page), &libs));
+    assert_eq!(names(&items), ["Film 000", "Film 000", "Film 001", "Film 002", "Film 003", "Film 004"]);
+    assert_eq!((total, items.iter().all(|m| (m.sid.raw(), m.sec) == (60, 1))), (6, true));
+}
+
 static ASKED: AtomicUsize = AtomicUsize::new(0);
 
 #[test]

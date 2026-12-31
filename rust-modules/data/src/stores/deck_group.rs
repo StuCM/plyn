@@ -125,10 +125,11 @@ pub(crate) fn winner<'a>(group: &[u8; 12], roster: &[Source<'a>], pins: &[(Serve
 /// Whether `card` is kept by the one-tile-per-show rule: a card is kept if and only if it is
 /// its group's winner (or belongs to no group, or no eligible server holds a copy).
 pub(crate) fn keeps(card: &CwItem, roster: &[Source<'_>], pins: &[(ServerId, i64, bool)]) -> bool {
-    if roster.len() < 2 { return true; }
+    if roster.len() < 2 && !crate::one_title::on() { return true; }
     let Some(group) = key_of(&card.m) else { return true };
     match winner(&group, roster, pins) {
-        Some(win) => win.is(card),
+        // Reflex: two editions in one library stay two films
+        Some(win) => win.is(card) || card.m.kind == 0 && win.item.m.sid == card.m.sid && !crate::one_title::elsewhere(&win.item.m, &card.m),
         None => true,
     }
 }
@@ -138,7 +139,7 @@ pub(crate) fn keeps(card: &CwItem, roster: &[Source<'_>], pins: &[(ServerId, i64
 /// holds hides nothing.
 pub(crate) fn present<'a, T>(cards: Vec<(T, &'a CwItem)>, roster: &[Source<'_>], pins: &[(ServerId, i64, bool)])
     -> Vec<(T, &'a CwItem)> {
-    if roster.len() < 2 { return cards; }
+    if roster.len() < 2 && !crate::one_title::on() { return cards; }
     cards.into_iter().filter(|(_, card)| keeps(card, roster, pins)).collect()
 }
 

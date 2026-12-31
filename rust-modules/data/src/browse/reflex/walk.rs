@@ -1,9 +1,10 @@
 //! Several libraries' lists read as one: always the title that comes first next, each once.
 use super::{Ask, Asked, Id, Library, Reads, Rows};
+use crate::one_title::from_library;
 use crate::pms::{parse_item, PmsMovie};
 use crate::stores::page_cache::PAGE;
 use crate::watchlist::order::fold_key;
-use plx_plex::plex::{Metadata, ServerId};
+use plx_plex::plex::Metadata;
 use std::cmp::Ordering;
 use std::collections::{HashMap, VecDeque};
 
@@ -125,8 +126,8 @@ pub(super) struct Walk {
     /// Empty until the first page is read.
     sources: Vec<Source>,
     places: Vec<Place>,
-    by_guid: HashMap<[u8; 12], Vec<ServerId>>,
-    by_name: HashMap<(i32, String), Vec<(ServerId, bool)>>,
+    by_guid: HashMap<[u8; 12], Vec<Id>>,
+    by_name: HashMap<(i32, String), Vec<(Id, bool)>>,
 }
 
 pub(super) enum Step {
@@ -209,7 +210,7 @@ impl Walk {
             source.read += rows.len();
             source.total = Some(if rows.is_empty() { source.read } else { total });
             source.ahead.extend(rows.iter().map(|m| Row {
-                key: self.by.key(m), title: title_key(m), card: parse_item(m, libraries[i].sid),
+                key: self.by.key(m), title: title_key(m), card: from_library(parse_item(m, libraries[i].sid), libraries[i].section),
             }));
         }
         true
@@ -221,7 +222,7 @@ impl Walk {
         Box::new(move || page(&ask))
     }
 
-    /// The next title no other server has given, entered in the list.
+    /// The next title no other library has given, entered in the list.
     fn next(&mut self) -> Option<PmsMovie> {
         loop {
             let first = (0..self.sources.len()).filter(|&i| !self.sources[i].ahead.is_empty())
@@ -233,21 +234,21 @@ impl Walk {
             let card = source.ahead.pop_front()?.card;
             source.taken += 1;
             let at = source.taken - 1;
-            if self.held(&card) { continue; }
+            if self.held(&card, self.of[first]) { continue; }
             self.places.push(Place { source: first, at, rk: card.rk.clone(), title: card.title.clone(), year: card.year, kind: card.kind });
             return Some(card);
         }
     }
 
-    /// [`crate::one_title::held`], asked of thousands: is it another server's copy? If not, remember it.
-    fn held(&mut self, m: &PmsMovie) -> bool {
+    /// [`crate::one_title::held`], asked of thousands: is it another library's copy? If not, remember it.
+    fn held(&mut self, m: &PmsMovie, of: Id) -> bool {
         let named = (m.year > 0 && !m.title.is_empty()).then(|| (m.year, m.title.to_lowercase()));
-        let by_guid = m.guid.is_some_and(|guid| self.by_guid.get(&guid).is_some_and(|on| on.iter().any(|sid| *sid != m.sid)));
+        let by_guid = m.guid.is_some_and(|guid| self.by_guid.get(&guid).is_some_and(|on| on.iter().any(|id| *id != of)));
         let by_name = named.as_ref().and_then(|name| self.by_name.get(name))
-            .is_some_and(|on| on.iter().any(|(sid, guid)| *sid != m.sid && !(*guid && m.guid.is_some())));
+            .is_some_and(|on| on.iter().any(|(id, guid)| id.0 != of.0 && !(*guid && m.guid.is_some())));
         if by_guid || by_name { return true; }
-        if let Some(guid) = m.guid { self.by_guid.entry(guid).or_default().push(m.sid); }
-        if let Some(name) = named { self.by_name.entry(name).or_default().push((m.sid, m.guid.is_some())); }
+        if let Some(guid) = m.guid { self.by_guid.entry(guid).or_default().push(of); }
+        if let Some(name) = named { self.by_name.entry(name).or_default().push((of, m.guid.is_some())); }
         false
     }
 
@@ -265,7 +266,7 @@ impl Walk {
             let Some((rows, _)) = answer else { continue };
             for &at in gone.iter().filter(|&&at| self.places[at].source == i) {
                 let row = rows.iter().find(|m| m.rating_key == self.places[at].rk)?;
-                fresh.insert(at, parse_item(row, libraries[i].sid));
+                fresh.insert(at, from_library(parse_item(row, libraries[i].sid), libraries[i].section));
             }
         }
         Some(range.map(|at| fresh.remove(&at).unwrap_or_else(|| {

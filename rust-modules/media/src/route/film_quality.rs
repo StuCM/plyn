@@ -19,7 +19,7 @@ pub enum Size { K4, P1080, P720, P480 }
 impl Size {
     pub const ALL: [Size; 4] = [Size::K4, Size::P1080, Size::P720, Size::P480];
 
-    fn of(width: i64, height: i64) -> Size {
+    pub fn of(width: i64, height: i64) -> Size {
         if super::is_four_k(width, height) { Size::K4 }
         else if width > 1280 || height > 720 { Size::P1080 }
         else if width > 854 || height > 576 { Size::P720 }

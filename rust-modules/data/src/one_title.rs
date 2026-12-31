@@ -1,4 +1,4 @@
-//! **Reflex: one entry per title across servers.** Whether two rows are the same film, show or
+//! **Reflex: one entry per title across servers and libraries.** Whether two rows are the same film, show or
 //! episode, and the switch for folding them where upstream lists each server's own. Off until boot
 //! turns it on, so upstream's tests grade upstream's rows. The UI thread's own, as the stores are.
 use std::cell::Cell;
@@ -32,10 +32,32 @@ pub fn same(a: &PmsMovie, b: &PmsMovie) -> bool {
     }
 }
 
-/// Is `m` another server's copy of a title `rows` already holds? One server listing a title twice
-/// (two editions) means it, so those stay two.
+/// Is `m` a copy in another library, on whichever server, of a title `rows` already holds?
 pub fn held<'a>(mut rows: impl Iterator<Item = &'a PmsMovie>, m: &PmsMovie) -> bool {
-    on() && rows.any(|row| row.sid != m.sid && same(row, m))
+    on() && rows.any(|row| copies(row, m))
+}
+
+/// Is one entry enough for `a` and `b`? One library listing a title twice (two editions) means it, so
+/// those stay two. On one server the libraries must be known and the title matched by its id: that is
+/// how the film's page finds the copy left out.
+pub fn copies(a: &PmsMovie, b: &PmsMovie) -> bool {
+    same(a, b) && (a.sid != b.sid || elsewhere(a, b) && (a.kind > 1 || a.guid.is_some() && b.guid.is_some()))
+}
+
+/// Are they in two libraries of their server, as far as it said?
+pub fn elsewhere(a: &PmsMovie, b: &PmsMovie) -> bool {
+    a.sec > 0 && b.sec > 0 && a.sec != b.sec
+}
+
+/// Does the film page have a copy to offer in another library, if only of its own server?
+pub fn in_two_libraries(copies: &[crate::metadata::AltCopy]) -> bool {
+    on() && copies.iter().any(|c| (c.sid, &c.library) != (copies[0].sid, &copies[0].library))
+}
+
+/// `m`, read from library `sec`: a server names the library on the list and not always on each title.
+pub fn from_library(mut m: PmsMovie, sec: i64) -> PmsMovie {
+    if m.sec <= 0 { m.sec = sec; }
+    m
 }
 
 #[cfg(test)]

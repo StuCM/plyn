@@ -47,7 +47,7 @@ struct Seen {
 }
 
 impl Seen {
-    fn look(&mut self, now: &HubsSnapshot) -> bool {
+    fn look(&mut self, now: &HubsSnapshot, library: i64) -> bool {
         let view = now.view();
         let Some(at) = view.id().zip(view.revision()) else { return false };
         if view.publication() == Publication::Fetching && view.shelves().is_empty() || self.at == Some(at) { return false; }
@@ -57,6 +57,7 @@ impl Seen {
             if shelf.released() {
                 if let Some((_, old)) = before.iter().find(|(_, old)| old.id == shelf.id && old.key == shelf.key) { row.items.clone_from(&old.items); }
             }
+            for m in &mut row.items { if m.sec <= 0 { m.sec = library; } }
             (name_of(shelf), row)
         }).collect();
         self.at = Some(at);
@@ -97,7 +98,7 @@ impl Together {
             self.since = now;
         }
         let mut moved = false;
-        for (seen, (_, rows)) in self.seen.iter_mut().zip(libraries) { moved |= seen.look(rows); }
+        for (seen, ((_, library), rows)) in self.seen.iter_mut().zip(libraries) { moved |= seen.look(rows, *library); }
         let opened = self.published.view().revision().is_some();
         let waited = now.wrapping_sub(self.since) >= PATIENCE_MS;
         let all = self.seen.iter().all(|seen| seen.at.is_some());

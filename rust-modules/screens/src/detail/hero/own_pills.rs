@@ -3,8 +3,12 @@
 //! available* wears the name of the server the page is on. Both are upstream's own pill around another
 //! label, so all that is here is which labels, their widths and what a pick means.
 use super::*;
+use plx_appkit::quality_list;
+use plx_data::metadata::MetadataView;
 use plx_media::route::{FilmSize, Preview};
+use plx_plex::plex::{MediaId, ServerId};
 use std::borrow::Cow;
+use std::cell::RefCell;
 
 /// The widest a server's name is drawn on its pill.
 const SERVER_NAME_W: f32 = 300.0;
@@ -26,9 +30,33 @@ pub fn size_shown(d: &Detail) -> Option<FilmSize> {
 }
 
 /// Is `media` a size this page's Quality list offers?
-pub fn offers(d: &Detail, media: plx_plex::plex::MediaId) -> bool {
+pub fn offers(d: &Detail, media: MediaId) -> bool {
     plx_appkit::quality_list::size_of(media)
         .is_some_and(|size| plx_media::route::film_rows(d).0.iter().any(|r| r.choice().is_some_and(|c| c.size == size)))
+}
+
+thread_local! {
+    /// The size picked for a copy whose page has not opened yet.
+    static WANTED: RefCell<Option<(ServerId, String, FilmSize)>> = const { RefCell::new(None) };
+}
+
+/// The page to open for a size picked from another library, `None` for one this page offers.
+pub fn other_copy(meta: MetadataView<'_>, d: &Detail, media: MediaId) -> Option<crate::registry::ContentArg> {
+    let size = quality_list::size_of(media)?;
+    let copy = quality_list::elsewhere(meta, d, size)?;
+    WANTED.set(Some((copy.sid, copy.rk.clone(), size)));
+    Some(crate::registry::ContentArg::Detail { sid: copy.sid, rk: copy.rk.clone() })
+}
+
+/// The page of `d` has landed: Play takes the size it was opened for, if this copy can give it.
+pub fn arrived(d: &Detail) {
+    let rows = || plx_media::route::film_rows(d).0;
+    let ours = |w: &(ServerId, String, FilmSize)| (w.0, w.1.as_str()) == (d.sid, d.rk.as_str());
+    if !WANTED.with_borrow(|w| w.as_ref().is_some_and(ours)) || rows().is_empty() { return; }
+    let Some((_, _, size)) = WANTED.take() else { return };
+    if let Some(choice) = rows().into_iter().filter_map(|r| r.choice()).find(|c| c.size == size) {
+        plx_media::route::choose_film_quality(plx_media::route::item_sid(d.sid), d.play_rk(), choice);
+    }
 }
 
 /// What Play does here: a size below the file's own is made by the server, whatever the file could do as it is.

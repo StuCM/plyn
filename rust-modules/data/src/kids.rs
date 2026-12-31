@@ -122,7 +122,8 @@ fn newest(library: &Library, genre: Option<&str>) -> Option<Vec<PmsMovie>> {
     let found = library.client.section_items_query(&SectionQuery { section_key: library.key, sort: "addedAt:desc",
         filters: &pairs(&terms), start: 0, size: MAX_SHELF_ITEMS as i64, include_meta: false })?;
     // a server that ignores the filter must not put a film for adults here
-    Some(found.metadata.iter().filter_map(|m| crate::pms::shelf_card(m, library.sid)).filter(allowed).collect())
+    Some(found.metadata.iter().filter_map(|m| crate::pms::shelf_card(m, library.sid))
+        .map(|m| crate::one_title::from_library(m, library.key)).filter(allowed).collect())
 }
 
 fn read(tab: Tab, libraries: &[Library]) -> Option<Rows> {

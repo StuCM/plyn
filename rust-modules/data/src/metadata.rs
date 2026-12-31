@@ -4985,7 +4985,7 @@ pub fn alt_source_count(list: &[AltCopy]) -> usize {
 /// before it draws the control, so with one source there is no button, no layout for it and no
 /// draw call.
 fn alt_available(state: &MetadataState, sid: plx_plex::plex::ServerId, rk: &str) -> bool {
-    alt_source_count(alt_copies(state, sid, rk)) >= 2
+    alt_source_count(alt_copies(state, sid, rk)) >= 2 || crate::one_title::in_two_libraries(alt_copies(state, sid, rk))
 }
 
 /// Install the copies resolved for `(item_sid, item_rk)`. Answers whether anything a reader can
@@ -5177,7 +5177,7 @@ fn request_alt_sources(
         return;
     }
     let others: Vec<plx_plex::plex::ServerId> = keys.slots().collect();
-    if others.len() < 2 {
+    if others.len() < 2 && !crate::one_title::on() {
         adapter.alt_done.fetch_max(gen, Ordering::SeqCst);
         return;
     }

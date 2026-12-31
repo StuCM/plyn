@@ -2,11 +2,12 @@
 //! its files, on a film's page. The failure screen keeps upstream's list: it offers the failed item's files.
 use super::*;
 use plx_data::metadata::MetadataView;
-use plx_media::route::{FilmQuality, FilmQualityRow};
+use plx_appkit::quality_list::Line;
+use plx_media::route::FilmQuality;
 
-fn rows(meta: MetadataView<'_>, arg: &VersionsArg) -> Option<(Vec<FilmQualityRow>, Option<FilmQuality>)> {
+fn rows<'a>(meta: MetadataView<'a>, arg: &VersionsArg) -> Option<(Vec<Line<'a>>, Option<FilmQuality>)> {
     if arg.source != Source::Page || !plx_appkit::quality_list::on() { return None; }
-    crate::registry::versions_page(meta, arg).map(plx_media::route::film_rows).filter(|(rows, _)| !rows.is_empty())
+    crate::registry::versions_page(meta, arg).map(|d| plx_appkit::quality_list::lines(meta, d)).filter(|(rows, _)| !rows.is_empty())
 }
 
 /// The panel, opened on the size Play takes; `None` where upstream's list of files is the one to show.
