@@ -13,7 +13,10 @@ impl LibraryScreen {
             self.collections_sort = crate::library::collections_page::sort_visible(declared);
             if self.collections_sort { right.push(HeaderItem::sort_control(plx_os::i18n::msg::browse_library_sort(), sort)); }
         } else {
-            let (planned, together) = self.reflex_together(cx);
+            let (planned, together, from) = self.reflex_together(cx);
+            if let Some(from) = from {
+                right.push(HeaderItem { label: plx_os::i18n::msg::reflex_library_from(&from), readout: true, ..Default::default() });
+            }
             if let Some(readout) = self.filtered_readout(cx).filter(|_| !planned && !together) {
                 right.push(HeaderItem { label: readout, readout: true, ..Default::default() });
             }
@@ -34,21 +37,29 @@ impl LibraryScreen {
         self.header_row(page, layout)
     }
 
-    /// Is this library's grid to be the one of all of them, and is it now?
-    pub(super) fn reflex_together<H: LibraryLike>(&self, cx: &Cx<'_, H>) -> (bool, bool) {
+    /// Is this library's grid to be the one of all of them, is it now, and
+    /// at which letter does it start?
+    pub(super) fn reflex_together<H: LibraryLike>(&self, cx: &Cx<'_, H>) -> (bool, bool, Option<String>) {
         let section = self.view_section(cx).and_then(|index| H::directory(cx).sections().get(index));
         let planned = self.listing == Listing::All && self.listed == plx_data::browse::LibraryType::Primary
             && section.and_then(|s| Some((s.sid?, s.key))).is_some_and(|(sid, key)| plx_data::browse::reflex::planned(sid, key));
-        (planned, H::listing(cx).reflex_together())
+        let listing = H::listing(cx);
+        (planned, listing.reflex_together(), listing.reflex_rail().and_then(|rail| rail.from.clone()))
+    }
+
+    /// The header's word for the letter the list starts at, or nothing.
+    pub(in crate::library) fn reflex_from(&self) -> String {
+        self.header.row().filter(|_| tabs::on()).and_then(|row| row.page.spec().right.iter().find(|item| item.readout))
+            .map_or_else(String::new, |item| item.label.clone())
     }
 
     /// The capsule over a scrolled grid of several libraries: which title focus is on, counted from one,
-    /// in place of a size nobody knows yet.
+    /// in place of a size nobody knows yet, and the letter it is counted from when not the first.
     pub(in crate::library) fn reflex_capsule<'a, H: LibraryLike>(
-        &self, name: Option<(&'a str, &'a str, &'a str)>, total: i64, f: &DrawFrame<'_, '_, H>,
+        &self, from: &'a str, name: Option<(&'a str, &'a str, &'a str)>, total: i64, f: &DrawFrame<'_, '_, H>,
     ) -> (Option<(&'a str, &'a str, &'a str)>, i64) {
         if name.is_none() || !self.reflex_together(f.cx).1 { return (name, total); }
         let at = f.focus.current.filter(|key| key.entry == self.entry).and_then(|key| self.pair.detail.index_of(key.elem));
-        (Some((plx_os::i18n::msg::reflex_library_all(), "", "")), at.map_or(1, |at| at as i64 + 1))
+        (Some((plx_os::i18n::msg::reflex_library_all(), "", from)), at.map_or(1, |at| at as i64 + 1))
     }
 }

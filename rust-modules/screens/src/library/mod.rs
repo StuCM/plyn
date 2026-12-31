@@ -1098,6 +1098,7 @@ impl LibraryScreen {
             }
             return Handled::Yes;
         }
+        if region_of_elem(elem) == Some(KeyRegion::Rail) && self.reflex_start_at(elem, cx, fx) { return Handled::Yes; }
         if region_of_elem(elem) == Some(KeyRegion::Rail) { self.follow(elem, cx, fx); return Handled::Yes; }
         if let Some(item) = self.focused_item(Some(self.key(elem)), cx).filter(|item| !item.rk.is_empty()) {
             // A grid poster is never a Continue Watching deck card.
@@ -1313,6 +1314,7 @@ impl LibraryScreen {
             self.refresh_header(cx);
             return Handled::Yes;
         }
+        if self.reflex_start_over(cx, fx) { return Handled::Yes; }
         let focus = cx.focus.current.filter(|key| key.entry == self.entry);
         let step = self.with_regions(|regions| {
             let at = focus.and_then(|key| regions.region_of(key.elem, <Self as Focusable<H>>::group_of(self, &key.elem, cx)));
@@ -1498,6 +1500,7 @@ impl LibraryScreen {
                     if let Some(elem) = self.pair.detail.elem_for(cx, &mut self.keys, 0, self.layout.cols()) {
                         fx.remember(self.pair.groups_config().detail, elem);
                         self.grid_reset_pending = false;
+                        self.reflex_landed(cx, fx);
                         if cx.focus.current.is_some_and(|key| key.entry == self.entry && region_of_elem(key.elem) == Some(KeyRegion::Grid)) {
                             self.reseat(FocusTarget::ContainerGroup(self.pair.groups_config().detail), fx);
                         }
@@ -1626,6 +1629,7 @@ impl LibraryScreen {
                 }
                 if matches!(input.kind, InputKind::Key { key: Key::Ok, edge: Edge::Down, .. })
                     && cx.focus.current.is_some_and(|key| key.entry == self.entry && region_of_elem(key.elem) == Some(KeyRegion::Rail)) {
+                    if cx.focus.current.is_some_and(|key| self.reflex_start_at(key.elem, cx, fx)) { return Handled::Yes; }
                     self.reseat(FocusTarget::ContainerGroup(self.pair.groups_config().detail), fx);
                     return Handled::Yes;
                 }

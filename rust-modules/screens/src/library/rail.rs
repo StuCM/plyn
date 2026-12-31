@@ -16,6 +16,7 @@ use std::ffi::CString;
 use super::identity::{KeyRegistry, KeyRegion, region_of_elem};
 use super::layout::{band_pill_pad, band_track_w, rail_geom, rail_pitch, rail_scroll_target, BandRows, BAND_PILL_H, RAIL_TRACK_W};
 use super::rail_bands;
+mod reflex; // Reflex: the letters of several libraries as one
 use crate::registry::{LibraryIdentity, LibraryLike, LibrarySectionIdentity};
 use plx_ui::a11y::{A11y, A11yPath, Role as A11yRole, Seg};
 use plx_ui::consts::K_SCROLL;
@@ -157,6 +158,7 @@ impl RailPart {
         if view.total() <= 0 || !(letters || view.bands_available()) { self.clear_projection(); return; }
         let section = LibrarySectionIdentity { sid: id.sid, key: id.section };
         if !letters { self.refresh_bands(cx, keys, &section); return; }
+        if self.refresh_reflex(view, keys, &section) { return; }
         // The jump offsets are prefix sums of the counts, so a letter with no titles adds 0.
         let mut start = 0usize;
         for (index, (label, count)) in alphabet(view.letters()).iter().enumerate() {

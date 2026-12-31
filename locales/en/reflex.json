@@ -294,5 +294,13 @@
     "value": "All libraries",
     "description": "Reflex: a film or show page, all libraries shown as one, in the libraries menu and on its button.",
     "translate": false
+  },
+  "reflex.library.from": {
+    "value": "From {letter}",
+    "args": {
+      "letter": "str"
+    },
+    "description": "Reflex: a film or show page, the letter its list starts at.",
+    "translate": false
   }
 }

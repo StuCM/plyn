@@ -348,8 +348,8 @@ impl<'a> ListingView<'a> {
     /// only while they describe them ([`Self::letters`]). A value sort has no letters rail, whatever
     /// the letters on hand; its bands are [`Self::bands_available`].
     pub fn rail_available(self) -> bool {
+        if self.reflex_together() { return self.reflex_rail().is_some(); }
         self.id().is_some()
-            && !self.reflex_together()
             && self
                 .sorts()
                 .get(self.sort_index())

@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 /// A server's list by title: "Film 003" and so on, in groups the two share or not.
-fn server(sid: u16, down: bool) -> Library {
+pub(super) fn server(sid: u16, down: bool) -> Library {
     static CLIENT: std::sync::OnceLock<&'static Client> = std::sync::OnceLock::new();
     let client = *CLIENT.get_or_init(|| {
         let _serial = plx_base::testlock::serial();
@@ -26,20 +26,20 @@ fn page(ask: &Ask) -> Option<Rows> {
     Some((all.into_iter().skip(ask.start).take(ask.size).collect(), total))
 }
 
-fn at_once(job: Box<dyn FnOnce() + Send>) -> bool { job(); true }
+pub(super) fn at_once(job: Box<dyn FnOnce() + Send>) -> bool { job(); true }
 
 fn reads(page: fn(&Ask) -> Option<Rows>) -> Reads {
-    Reads { runner: at_once, patience: Duration::from_millis(30), page }
+    Reads { runner: at_once, patience: Duration::from_millis(30), page, letters: |_, _| None }
 }
 
-fn names(items: &[crate::pms::PmsMovie]) -> Vec<String> {
+pub(super) fn names(items: &[crate::pms::PmsMovie]) -> Vec<String> {
     items.iter().map(|m| m.title.clone()).collect()
 }
 
-fn both() -> [Library; 2] { [server(60, false), server(61, false)] }
+pub(super) fn both() -> [Library; 2] { [server(60, false), server(61, false)] }
 
 #[track_caller]
-fn got(step: Step) -> (Vec<crate::pms::PmsMovie>, usize) {
+pub(super) fn got(step: Step) -> (Vec<crate::pms::PmsMovie>, usize) {
     match step { Step::Page(items, total) => (items, total), Step::Failed => panic!("failed"), Step::Moved => panic!("moved") }
 }
 

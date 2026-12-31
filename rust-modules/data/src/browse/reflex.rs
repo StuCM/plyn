@@ -8,8 +8,9 @@
 //! What it cannot put in one order (a random sort, a sort by newest episode) stays the one library's list.
 use super::{fetch_listing_page, genre_entry, restorable, ListingPage, Resolved, Restore, SecKind};
 use plx_plex::plex::{Client, ClientKey, Metadata, SectionQuery, ServerId};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+pub mod letters;
 pub mod shelves;
 mod walk;
 use walk::{Order, Step, Walk};
@@ -48,6 +49,9 @@ struct Shown {
     short: bool,
     /// It was asked to be read again and has not been yet.
     owed: bool,
+    /// The letter it starts at, and the letters beside it.
+    from: Option<String>,
+    rail: Option<Arc<letters::Rail>>,
 }
 
 #[derive(Default)]
@@ -59,10 +63,15 @@ struct State {
     shown: Vec<Shown>,
     walks: Vec<Walk>,
     genres: Vec<(Id, Vec<(String, String)>)>,
+    letters: Vec<((Id, letters::Filters), letters::Counts)>,
+    from: Vec<letters::Start>,
+    /// The grid just asked to start somewhere else: focus goes to its first title when that is there.
+    seat: Option<Id>,
 }
 
 static STATE: Mutex<State> = Mutex::new(State {
     runner: None, plans: [Vec::new(), Vec::new()], single: [false; 2], shown: Vec::new(), walks: Vec::new(), genres: Vec::new(),
+    letters: Vec::new(), from: Vec::new(), seat: None,
 });
 
 fn state() -> MutexGuard<'static, State> {
@@ -89,8 +98,9 @@ impl State {
         let mut servers = Vec::new();
         for i in 0..self.shown.len() {
             let now = self.ids(self.shown[i].id);
+            let from = self.from(self.shown[i].id).cloned();
             let shown = &mut self.shown[i];
-            if shown.owed || !(shown.of != now || idle && shown.short) { continue; }
+            if shown.owed || !(shown.of != now || shown.from != from || idle && shown.short) { continue; }
             shown.owed = true;
             if !servers.contains(&shown.id.0) { servers.push(shown.id.0); }
         }
@@ -99,7 +109,8 @@ impl State {
 
     fn note(&mut self, id: Id, of: Vec<Id>, together: bool, short: bool) {
         self.shown.retain(|s| s.id != id);
-        self.shown.push(Shown { id, of, together, short, owed: false });
+        if !together { self.from.retain(|start| !start.is_of(id)); }
+        self.shown.push(Shown { id, of, together, short, owed: false, from: self.from(id).cloned(), rail: None });
     }
 }
 
@@ -109,7 +120,7 @@ pub fn set(plans: [Vec<Library>; 2], idle: bool, runner: Runner) -> Vec<ServerId
     let mut state = state();
     state.runner = Some(runner);
     state.plans = plans;
-    if idle { state.single = [false; 2]; }
+    if idle { state.single = [false; 2]; state.from.clear(); }
     state.stale(idle)
 }
 
@@ -120,7 +131,9 @@ pub fn offered(kind: SecKind) -> bool {
 
 /// The viewer picked one library of `kind`, or all of them.
 pub fn pick(kind: SecKind, single: bool) {
-    if let Some(k) = slot(kind) { state().single[k] = single; }
+    let mut state = state();
+    state.from.clear();
+    if let Some(k) = slot(kind) { state.single[k] = single; }
 }
 
 /// Is this library's grid the one of all of them?
@@ -165,7 +178,7 @@ pub(super) fn read(client: &'static Client, sid: ServerId, query: &SectionQuery<
         (state.plan(id).cloned().unwrap_or_default(), state.runner)
     };
     let (Some(runner), false) = (runner, plan.is_empty()) else { return fetch_listing_page(client, sid, query, false, restore) };
-    let reads = Reads { runner, patience: PATIENCE, page: ask_page };
+    let reads = Reads { runner, patience: PATIENCE, page: ask_page, letters: letters::ask_letters };
     let mut libraries = plan.clone();
     // the library the page is of comes first: of two copies, its own is shown
     libraries.sort_by_key(|l| l.id() != id);
@@ -176,24 +189,35 @@ pub(super) fn read(client: &'static Client, sid: ServerId, query: &SectionQuery<
     };
     if Order::of(&order).is_none() { return single(); }
     let start = query.start as usize;
-    let mut walk = {
+    let (walk, from) = {
         let mut state = state();
-        let at = state.walks.iter().position(|w| start > 0 && w.is_of(&libraries, &order, &filters));
-        at.map(|at| state.walks.remove(at))
-    }.unwrap_or_else(|| Walk::new(&libraries, &order, &filters));
+        let from = state.start_of(id, &order, &filters);
+        let at = state.walks.iter().position(|w| start > 0 && w.is_of(&libraries, &order, &filters, from.as_ref()));
+        (at.map(|at| state.walks.remove(at)), from)
+    };
+    let mut walk = walk.unwrap_or_else(|| Walk::new(&libraries, &order, &filters).starting(from.clone()));
     let mut page = match walk.page(start, &reads, &libraries) {
         // a library was added to or taken from since: count its titles again
-        Step::Moved => { walk = Walk::new(&libraries, &order, &filters); walk.page(start, &reads, &libraries) }
+        Step::Moved => {
+            letters::forget(&libraries);
+            walk = Walk::new(&libraries, &order, &filters).starting(from).trusting();
+            walk.page(start, &reads, &libraries)
+        }
         step => step,
     };
     if let Step::Moved = page { page = Step::Failed; }
     let short = walk.short();
+    if let (Step::Page(..), 0) = (&page, start) { letters::follow(&reads, &walk, &libraries); }
     {
         let mut state = state();
+        let rail = walk.rail(&state).map(Arc::new);
         state.walks.retain(|w| !w.same_libraries(&libraries));
         state.walks.push(walk);
         if state.walks.len() > 2 { state.walks.remove(0); }
-        if let Step::Page(..) = page { state.note(id, plan.iter().map(Library::id).collect(), true, short); }
+        if let Step::Page(..) = page {
+            state.note(id, plan.iter().map(Library::id).collect(), true, short);
+            if let Some(shown) = state.shown.last_mut() { shown.rail = rail; }
+        }
     }
     match page {
         Step::Page(items, total) => ListingPage { items, total: total as i64, ..menu },
@@ -240,6 +264,7 @@ struct Reads {
     runner: Runner,
     patience: std::time::Duration,
     page: fn(&Ask) -> Option<Rows>,
+    letters: fn(&Library, &letters::Filters) -> Option<letters::Counts>,
 }
 
 fn ask_page(ask: &Ask) -> Option<Rows> {

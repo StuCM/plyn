@@ -1,4 +1,5 @@
 //! Several libraries' lists read as one: always the title that comes first next, each once.
+use super::letters::{self, Counts, Filters, Rail};
 use super::{Ask, Asked, Id, Library, Reads, Rows};
 use crate::one_title::from_library;
 use crate::pms::{parse_item, PmsMovie};
@@ -50,6 +51,9 @@ impl Order {
         };
         Some(Order { by, down: way.starts_with("desc") })
     }
+
+    /// A to Z, as the letters are.
+    pub(super) fn by_title(self) -> bool { self == Order { by: By::Title, down: false } }
 
     fn key(self, m: &Metadata) -> Key {
         let number = |n: i64| Key::Number(n as f64);
@@ -128,6 +132,12 @@ pub(super) struct Walk {
     places: Vec<Place>,
     by_guid: HashMap<[u8; 12], Vec<Id>>,
     by_name: HashMap<(i32, String), Vec<(Id, bool)>>,
+    /// The letter every library's list is read from, when not from its first title.
+    from: Option<String>,
+    /// A library whose size is not what its letters add up to is taken at its word.
+    trusting: bool,
+    /// One was not.
+    miscounted: bool,
 }
 
 pub(super) enum Step {
@@ -142,15 +152,42 @@ impl Walk {
     pub(super) fn new(libraries: &[Library], order: &str, filters: &[(String, String)]) -> Self {
         Self { of: libraries.iter().map(Library::id).collect(), order: order.into(), asked: filters.to_vec(),
             by: Order::of(order).unwrap_or(Order { by: By::Title, down: false }),
-            sources: Vec::new(), places: Vec::new(), by_guid: HashMap::new(), by_name: HashMap::new() }
+            sources: Vec::new(), places: Vec::new(), by_guid: HashMap::new(), by_name: HashMap::new(),
+            from: None, trusting: false, miscounted: false }
+    }
+
+    pub(super) fn starting(self, from: Option<String>) -> Self { Self { from, ..self } }
+
+    pub(super) fn trusting(self) -> Self { Self { trusting: true, ..self } }
+
+    pub(super) fn filters(&self) -> &[(String, String)] { &self.asked }
+
+    /// Is it the grid of library `id`, with the others behind it?
+    pub(super) fn leads(&self, id: Id) -> bool { self.of.first() == Some(&id) }
+
+    /// The libraries whose letters are not known, or do not add up to its size any more.
+    pub(super) fn uncounted(&self, state: &super::State, libraries: &[Library]) -> Vec<(Library, Filters)> {
+        if !self.by.by_title() { return Vec::new(); }
+        self.sources.iter().zip(libraries).filter(|(s, _)| !s.lost && s.total != Some(0))
+            .filter(|(s, l)| state.counts(l.id(), &s.filters).map(letters::sum) != s.total)
+            .map(|(s, l)| (l.clone(), s.filters.clone())).collect()
+    }
+
+    /// The letters beside the list as far as it has been read. `None` until every library has counted.
+    pub(super) fn rail(&self, state: &super::State) -> Option<Rail> {
+        if !self.by.by_title() { return None; }
+        let counts: Vec<Option<&Counts>> = self.sources.iter().zip(&self.of)
+            .map(|(s, id)| state.counts(*id, &s.filters).filter(|_| !s.lost)).collect();
+        if self.sources.iter().zip(&counts).any(|(s, c)| c.is_none() && !s.lost && s.total != Some(0)) { return None; }
+        letters::rail(&counts, self.places.iter().map(|p| (p.source, p.at)), self.from.clone())
     }
 
     pub(super) fn same_libraries(&self, libraries: &[Library]) -> bool {
         self.of.len() == libraries.len() && libraries.iter().all(|l| self.of.contains(&l.id()))
     }
 
-    pub(super) fn is_of(&self, libraries: &[Library], order: &str, filters: &[(String, String)]) -> bool {
-        self.of.iter().copied().eq(libraries.iter().map(Library::id)) && self.order == order && self.asked == filters
+    pub(super) fn is_of(&self, libraries: &[Library], order: &str, filters: &[(String, String)], from: Option<&String>) -> bool {
+        self.from.as_ref() == from && self.of.iter().copied().eq(libraries.iter().map(Library::id)) && self.order == order && self.asked == filters
     }
 
     /// Did a server stop part of the way?
@@ -160,13 +197,14 @@ impl Walk {
 
     /// The grid's page from `start`.
     pub(super) fn page(&mut self, start: usize, reads: &Reads, libraries: &[Library]) -> Step {
-        if self.sources.is_empty() { self.open(reads, libraries); }
+        if self.sources.is_empty() && !self.open(reads, libraries) { return Step::Failed; }
         let end = start + PAGE;
         let mut fresh: HashMap<usize, PmsMovie> = HashMap::new();
         let mut rounds = 0;
         while self.places.len() < end {
             if self.sources.iter().any(|s| s.ahead.is_empty() && !s.done()) {
                 if rounds == MOST_ROUNDS || !self.refill(reads, libraries) { return Step::Failed; }
+                if self.miscounted { return Step::Moved; }
                 rounds += 1;
                 continue;
             }
@@ -179,7 +217,8 @@ impl Walk {
         Step::Page(items, self.places.len() + self.sources.iter().map(Source::left).sum::<usize>())
     }
 
-    fn open(&mut self, reads: &Reads, libraries: &[Library]) {
+    /// False when it is to start at a letter and no library says where that is.
+    fn open(&mut self, reads: &Reads, libraries: &[Library]) -> bool {
         let up = libraries.iter().any(|l| !l.down);
         self.sources = reads.filters(libraries, &self.asked).into_iter().zip(libraries).map(|(filters, library)| {
             let lost = filters.is_err() || (up && library.down);
@@ -187,6 +226,19 @@ impl Walk {
             let total = filters.is_none().then_some(0);
             Source { filters: filters.unwrap_or_default(), read: 0, taken: 0, total, ahead: VecDeque::new(), lost }
         }).collect();
+        let Some(from) = &self.from else { return true };
+        let open: Vec<usize> = (0..self.sources.len()).filter(|&i| !self.sources[i].done()).collect();
+        let counts = reads.counts(open.iter().map(|&i| (libraries[i].clone(), self.sources[i].filters.clone())).collect());
+        let known = open.is_empty() || counts.iter().any(Option::is_some);
+        for (i, counts) in open.into_iter().zip(counts) {
+            let source = &mut self.sources[i];
+            let Some(counts) = counts else { source.lost = true; continue };
+            source.read = letters::before(&counts, from);
+            source.taken = source.read;
+            source.total = Some(letters::sum(&counts));
+        }
+        if !known { self.sources.clear(); }
+        known
     }
 
     /// Read on in every library that is running out. False when nothing can be shown without an answer.
@@ -207,6 +259,7 @@ impl Walk {
                 source.lost |= source.ahead.is_empty();
                 continue;
             };
+            self.miscounted |= !self.trusting && source.total.is_some_and(|known| self.from.is_some() && known != total);
             source.read += rows.len();
             source.total = Some(if rows.is_empty() { source.read } else { total });
             source.ahead.extend(rows.iter().map(|m| Row {
