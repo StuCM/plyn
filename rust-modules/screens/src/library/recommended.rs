@@ -1403,8 +1403,8 @@ impl RecommendedScreen {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
         (std::ptr::from_ref(plx_os::i18n::current()) as usize).hash(&mut h);
-        Self::library_title(cx).hash(&mut h);
         plx_data::kids::asking().map(|tab| (tab as u32, plx_data::kids::lock::on())).hash(&mut h);
+        Self::library_title(cx).hash(&mut h);
         self.kind.canon().hash(&mut h);
         h.finish()
     }
