@@ -411,7 +411,9 @@ impl GuidLookup for LiveCatalogSearchIo<'_> {
 pub fn finish_search_catalog_job(port: &SearchCatalogPort, addr: Addr,
     lookup: fn(ServerId) -> Option<&'static Client>, lease: fn(&WatchlistAuth) -> bool, req: SearchCatalogReq) {
     let io = LiveCatalogSearchIo { clients: KeyedClients::new(&req.keys, lookup), lease };
+    let io = super::reflex::Keep::new(&io, &io.clients);
     finish_search_catalog_with(port, addr, &io, &req);
+    io.post(&port.adapter, addr.req.0);
 }
 
 /// [`finish_search_catalog_job`] over any [`CatalogSearchIo`]: what a data test runs a job with.

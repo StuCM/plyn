@@ -126,6 +126,7 @@ use std::sync::{Arc, Mutex};
 pub mod view;
 pub mod catalog;
 pub mod recents;
+mod reflex;
 pub mod scope;
 mod tail;
 
@@ -576,6 +577,7 @@ pub struct SearchAdapter {
     recents_refused: AtomicBool,
     /// The catalog lane's one landing slot ([`catalog::CatalogMailbox`]), monotone on the generation.
     catalog: catalog::CatalogMailbox,
+    found: reflex::FoundMail,
     /// The query generation the store is on, moved by every supersede ([`SearchAdapter::advance_catalog`]):
     /// a catalog job reads it before its plex.tv read and between its server lookups, and a job of
     /// another generation stops there.
@@ -895,6 +897,7 @@ pub struct SearchState {
     /// that, after a failed read, and from every supersede on). Independent of `state` and
     /// `shelves` in both directions.
     catalog: catalog::CatalogLane,
+    found: reflex::Found,
 
     /// The CONTENT epoch — bumped by every query change and every reset. Read by the screen to
     /// notice that the shelves under it have been replaced, including by something the screen did
@@ -969,6 +972,7 @@ impl Default for SearchState {
             shelves: None,
             state: State::Idle,
             catalog: catalog::CatalogLane::new(),
+            found: Default::default(),
             gen: 0,
             visible: 0,
             clients: ClientKeys::default(),
@@ -1506,6 +1510,7 @@ fn pump_with_optional_directory(
     // case that can never produce one — an EMPTY roster — parked on `Searching` forever, which is
     // precisely the endless spinner `state_from`'s empty arm exists to prevent. Reachable in
     // practice: `/tmp/plxnative-search=<q>` forces the route whether or not a server was installed.
+    landed |= reflex::take(state, adapter);
     if landed {
         rebuild(state);
     }
@@ -1614,6 +1619,7 @@ fn rebuild(state: &mut SearchState) {
     let los: [usize; NKIND] = std::array::from_fn(|k| state.wins[k].lo);
     let epochs: [u32; NKIND] = std::array::from_fn(|k| state.wins[k].committed);
     let shelves = merge_refs(&sources, &favs(state), &los, &epochs);
+    let shelves = reflex::with_found(state, shelves);
     let items: usize = shelves.iter().map(|s| s.items.len()).sum();
     plx_base::eventlog::log(&format!(
         "search: q[{}ch] shelves={} items={}",
