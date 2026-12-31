@@ -42,7 +42,8 @@ impl DiscoverScreen {
 
     fn list(&mut self, told: std::rc::Rc<Report>) {
         let mut about = vec![msg::reflex_discover_about().to_owned()];
-        about.extend(told.trouble.iter().map(|why| format!("{}.", reason(*why))));
+        // with no rows the reason stands in their place
+        if !told.lists.is_empty() { about.extend(told.trouble.iter().map(|why| format!("{}.", reason(*why)))); }
         if told.silent > 0 && !told.lists.is_empty() { about.push(format!("{}.", msg::reflex_discover_silent(told.silent as i64))); }
         self.about = about.join("\n\n");
         let mut rows = FormSection::new("");
@@ -56,9 +57,9 @@ impl DiscoverScreen {
             let mut row = Row::new(list.title.clone()).server_label();
             row = match list.trouble {
                 Some(why) => row.detail(reason(why)).dim(true),
-                None => row.detail(msg::reflex_discover_came(list.came as i64, kind))
-                    .value(msg::reflex_discover_held(list.held as i64, list.looked_up as i64)),
+                None => row.detail(msg::reflex_discover_came(list.came as i64, kind)),
             };
+            if list.looked_up > 0 { row = row.value(msg::reflex_discover_held(list.held as i64, list.looked_up as i64)); }
             rows = rows.item_keyed(nth, RowKey(nth as u32), RowKind::Button, (), row);
         }
         self.empty = match (told.waiting, told.trouble.first()) {

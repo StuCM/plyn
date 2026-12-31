@@ -125,11 +125,11 @@ fn told(report: Report) -> (Vec<(String, String, String)>, String, &'static str)
 
 #[test]
 fn each_list_says_what_came_and_how_much_of_it_is_ours() {
-    let list = |title: &str, trouble| plx_data::plex_lists::Told { title: title.into(), sort: Sort::Films, came: 40, looked_up: 20, held: 12, trouble };
-    let (rows, about, _) = told(Report { lists: vec![list("Trending", None), list("New", Some(Trouble::Refused))], silent: 1, ..Report::default() });
+    let list = |title: &str, looked_up, trouble| plx_data::plex_lists::Told { title: title.into(), sort: Sort::Films, came: 40, looked_up, held: 12, trouble };
+    let (rows, about, _) = told(Report { lists: vec![list("Trending", 20, None), list("New", 0, Some(Trouble::Refused))], silent: 1, trouble: vec![Trouble::Unreadable], ..Report::default() });
     let said = |a: &str, b: &str, c: &str| (a.to_owned(), b.to_owned(), c.to_owned());
     assert_eq!(rows, [said("Trending", "Films · 40 from Plex", "12 of 20 yours"), said("New", "Plex refused", "")]);
-    assert!(about.ends_with("1 server has not answered."), "{about}");
+    assert!(about.ends_with("Plex sent something unexpected.\n\n1 server has not answered."), "{about}");
 }
 
 #[test]
