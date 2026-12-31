@@ -2374,17 +2374,6 @@ mod tests {
         );
     }
 
-    /// Reflex: one tile stands for every copy, so removing it removes them all.
-    #[test]
-    fn a_deck_removal_follows_the_title_while_reflex_folds_titles() {
-        assert_eq!(Write::RemoveFromDeck.pressed(), Write::RemoveFromDeck);
-        crate::one_title::show(true);
-        let (removal, watched) = (Write::RemoveFromDeck.pressed(), Write::Watched.pressed());
-        crate::one_title::show(false);
-        assert!(removal.propagates() && removal.fact() == ViewFact::LeftDeck);
-        assert_eq!(watched, Write::Watched);
-    }
-
     /// The EDIT the landing applies to a fanned-out copy: the same local flip the press made for
     /// the copy in hand, applied to a `(server, ratingKey)` that could not be known any earlier —
     /// and applied to that PAIR, so the identical key on our own server is left alone. Graded
@@ -2686,6 +2675,10 @@ mod sort_caption_reconcile_tests {
         assert_eq!(WatchSortFacts::of(&row), Some(sort), "a legacy cached row can receive the new facts");
     }
 }
+
+#[cfg(test)]
+#[path = "viewstate_one_title_tests.rs"]
+mod one_title_tests;
 
 #[cfg(test)]
 #[path = "viewstate_captured_inputs_tests.rs"]

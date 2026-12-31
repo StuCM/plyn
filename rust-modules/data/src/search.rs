@@ -2347,6 +2347,10 @@ pub fn land_for_test(adapter: &SearchAdapter, i: usize, gen: u32, item: Item) {
 pub mod test_support;
 
 #[cfg(test)]
+#[path = "one_title_search_tests.rs"]
+mod one_title_tests;
+
+#[cfg(test)]
 #[path = "search_query_debounce_tests.rs"]
 mod query_debounce_tests;
 
