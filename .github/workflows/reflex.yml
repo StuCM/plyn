@@ -1,0 +1,89 @@
+# Reflex: build the television package from this fork's working branch.
+#
+# Every action below is upstream's own pin, copied from build-package.yml. No telemetry endpoint is
+# passed, so crash and usage reporting are compiled out of the package.
+name: reflex
+
+on:
+  push:
+    branches: [reflex]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reflex-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: build + verify
+    if: github.repository_owner == 'StuCM'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    env:
+      RELEASE: "1"
+      FLAVOR: reflex
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/rust-toolchain
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: rust-modules
+          key: reflex
+
+      - uses: ./.github/actions/deps-cache
+
+      - id: ndk
+        uses: ./.github/actions/webos-ndk
+
+      - name: The matching source, before the name goes on
+        # The exact tree this package is built from, branded, with FFmpeg's own source beside it.
+        run: |
+          set -euo pipefail
+          python3 ci/flavor.py --selftest
+          python3 reflex/brand.py
+          mkdir -p dist-reflex
+          git ls-files -z | tar --null -T - -czf "dist-reflex/reflex-source-${GITHUB_SHA::9}.tar.gz"
+          cp "$(python3 ci/deps.py fetch ffmpeg)" ci/build-ffmpeg.sh dist-reflex/
+
+      - name: Build + package
+        env:
+          WEBOS_SDK: ${{ steps.ndk.outputs.sdk-dir }}
+        run: |
+          set -euo pipefail
+          make -j"$(nproc)"
+          make ipk
+          [ "$(python3 ci/check-package.py --print-build-config pkg/.build-config)" = release ]
+          ls pkg/com.stucm.reflex_*_arm.ipk
+
+      - name: Package checks
+        env:
+          WEBOS_SDK: ${{ steps.ndk.outputs.sdk-dir }}
+        run: |
+          set -euo pipefail
+          REQUIRE_PACKAGE=1 ./ci/check-elf.sh
+          python3 ci/check-package.py
+
+      - name: Firmware checks
+        run: |
+          set -euo pipefail
+          debs=$(python3 ci/deps.py fetch webosbrew-toolbox --asset fw-symbols --asset ipk-verify --asset gen-manifest)
+          sudo apt-get install -y $debs
+          webosbrew-ipk-verify --details --format markdown --fw-releases '>=4.0' pkg/*.ipk | tee -a "$GITHUB_STEP_SUMMARY"
+          for binary in pkg/plxnative pkg/plxnative-storage; do
+            ./tools/fwcompat.py --db /usr/share/webosbrew/compat-checker/data --min-release 4.4.2 "$binary" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+
+      - run: |
+          cp pkg/com.stucm.reflex_*_arm.ipk dist-reflex/
+          (cd dist-reflex && sha256sum *.ipk | tee -a "$GITHUB_STEP_SUMMARY")
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reflex
+          path: dist-reflex/
+          if-no-files-found: error
