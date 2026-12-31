@@ -6,7 +6,10 @@
 //! to the host find these rows. What the page tells a library's store is dropped on the way out: the
 //! rows are not that library's.
 use super::*;
-use plx_data::kids::{asking, Asking, Tab};
+mod pin;
+
+use pin::{Pad, Then};
+use plx_data::kids::{asking, lock, Asking, Tab};
 use plx_machine::machine::Stamped;
 use plx_os::i18n::msg;
 use plx_ui::page_header::{item, HeaderItem};
@@ -28,22 +31,24 @@ pub(super) fn ground_weights() -> [f32; 4] {
 /// The page's tabs, `None` on any other page.
 pub(super) fn tabs() -> Option<Vec<HeaderItem>> {
     let now = asking()?;
-    Some([(Tab::Watch, msg::reflex_kids_watch()), (Tab::Collections, msg::library_header_collections())].into_iter()
-        .map(|(tab, label)| HeaderItem { selected_plate: tab == now, ..item(label) }).collect())
+    let pin = if lock::on() { msg::reflex_kids_unlock() } else { msg::reflex_kids_lock() };
+    Some([(Some(Tab::Watch), msg::reflex_kids_watch()), (Some(Tab::Collections), msg::library_header_collections()), (None, pin)].into_iter()
+        .map(|(tab, label)| HeaderItem { selected_plate: tab == Some(now), ..item(label) }).collect())
 }
 
 pub struct KidsScreen {
     page: RecommendedScreen,
     entry: EntryId,
     tab: Tab,
+    pad: Option<Pad>,
 }
 
 impl KidsScreen {
     pub const WORD: &'static str = "kids";
-    pub const SHAPE: &'static str = "KidsScreen{tab:u32,page:RecommendedScreen}";
+    pub const SHAPE: &'static str = "KidsScreen{tab:u32,pad:Option<{then:u32,typed:u32}>,page:RecommendedScreen}";
 
     pub fn new(entry: EntryId, instance: InstanceId) -> Self {
-        Self { page: RecommendedScreen::new(entry, instance, SecKind::Movie), entry, tab: Tab::Watch }
+        Self { page: RecommendedScreen::new(entry, instance, SecKind::Movie), entry, tab: Tab::Watch, pad: None }
     }
 
     pub fn restore(&mut self, memory: &LibraryMemory) {
@@ -53,6 +58,30 @@ impl KidsScreen {
     /// The tab whose rows the page is showing.
     pub fn tab(&self) -> Tab {
         self.tab
+    }
+
+    /// The PIN panel has every press while it is open. `None`: an event it has no part in.
+    fn step_pad<H: LibraryLike>(&mut self, ev: &ScreenEvent<H>, fx: &mut Effects<'_, H>) -> Option<Handled> {
+        let pressed = match ev {
+            ScreenEvent::Input(input) => match input.kind {
+                InputKind::Key { key: Key::Back, edge: Edge::Down, .. } => { self.pad = None; true }
+                InputKind::Key { sym, wcode, edge: Edge::Down, .. } => match plx_ui::consts::pin_digit(sym, wcode) {
+                    Some(digit) => {
+                        if let Some(then) = self.pad.as_mut()?.typed(char::from(digit)) {
+                            self.pad = None;
+                            if let Then::Leave(req) = then { fx.push(Fx::App(AppFx::Library(req))); }
+                        }
+                        true
+                    }
+                    None => false,
+                },
+                _ => false,
+            },
+            ScreenEvent::Activate(_) | ScreenEvent::PressCommit(_) | ScreenEvent::PressHold(_) => false,
+            _ => return None,
+        };
+        if pressed { fx.invalidate(Provenance::Input); }
+        Some(Handled::Yes)
     }
 
     /// The element an event presses, if it presses one.
@@ -78,10 +107,18 @@ fn passes<H: LibraryLike>(fx: Fx<H>) -> Option<Fx<H>> {
 impl<H: LibraryLike> Machine<H> for KidsScreen {
     type Ev = ScreenEvent<H>;
     fn step(&mut self, ev: &Self::Ev, cx: &Cx<'_, H>, fx: &mut Effects<'_, H>) -> Handled {
+        if self.pad.is_some() {
+            if let Some(handled) = self.step_pad(ev, fx) { return handled; }
+        }
         if let Some(elem) = self.pressed(ev, cx) {
             if HomeTab::from_strip_key(elem) == Some(HomeTab::Kids) { return Handled::Yes; }
             let _asking = Asking::on(self.tab);
             if let Some(listing) = tabs::listing_of(elem) {
+                if listing == Listing::All {
+                    self.pad = Some(Pad::new(if lock::on() { Then::TurnOff } else { Then::Choose }));
+                    fx.invalidate(Provenance::Input);
+                    return Handled::Yes;
+                }
                 self.tab = if listing == Listing::Collections { Tab::Collections } else { Tab::Watch };
                 fx.invalidate(Provenance::Input);
                 return Handled::Yes;
@@ -95,7 +132,14 @@ impl<H: LibraryLike> Machine<H> for KidsScreen {
             self.page.step(ev, cx, &mut inner)
         };
         for stamped in said {
-            if let Some(out) = passes(stamped.fx) { fx.push(out); }
+            match passes(stamped.fx) {
+                Some(Fx::App(AppFx::Library(req @ (LibraryReq::Tab(_) | LibraryReq::Account)))) if lock::on() => {
+                    self.pad = Some(Pad::new(Then::Leave(req)));
+                    fx.invalidate(Provenance::Input);
+                }
+                Some(out) => fx.push(out),
+                None => {}
+            }
         }
         handled
     }
@@ -104,6 +148,10 @@ impl<H: LibraryLike> Machine<H> for KidsScreen {
 impl LogicalState for KidsScreen {
     fn write(&self, c: &mut Canon) {
         c.u32(self.tab as u32);
+        match &self.pad {
+            Some(pad) => pad.write(c),
+            None => { c.u32(0); }
+        }
         self.page.write(c);
     }
     fn probe(&self, out: &mut String) {
@@ -173,6 +221,7 @@ impl<H: LibraryLike> Screen<H> for KidsScreen {
         let _asking = Asking::on(self.tab);
         Screen::<H>::draw(&mut self.page, f);
         self.page.draw_beside_title(f, msg::reflex_kids_hello_c(), SUN);
+        if let Some(pad) = &self.pad { pad.draw(f.painter.alpha(f.page_alpha)); }
     }
     fn render(&self) -> RenderStrategy { RenderStrategy::Page }
     fn memory(&self) -> PageMemory { Screen::<H>::memory(&self.page) }

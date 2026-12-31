@@ -4200,6 +4200,8 @@ pub fn fetch_full(client: &'static plx_plex::plex::Client, sid: plx_plex::plex::
         plx_base::eventlog::log(&format!("detail: rk={rk} /related did not answer — the related= below is that refusal"));
         RelatedRows::default()
     });
+    // Reflex: a child kept on the Kids page is offered no other titles from here.
+    let related = if crate::kids::lock::holds() { RelatedRows::default() } else { related };
     d.related = related.related;
     d.related_tail = related.tail;
     d.collection = related.collection;

@@ -3954,7 +3954,7 @@ pub const SCREEN_SHAPES: &[&str] = &[
 // Previous pin: 0x93aa_44dc_567d_ab42.
 // Reflex's Kids page: add `AppArg::Kids` (`ARG_SHAPE`) and `KidsScreen::SHAPE` (`SCREEN_SHAPES`).
 // Previous pin: 0x1527_f5a4_43d4_d97f.
-const SCREEN_SHAPES_PIN: u64 = 0xb1d6_a4e2_fbcf_5b44;
+const SCREEN_SHAPES_PIN: u64 = 0x2a2a_c82f_b3fe_4338;
 
 #[cfg(test)]
 mod arg_tests {

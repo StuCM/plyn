@@ -106,3 +106,24 @@ fn the_top_bar_holds_only_its_own_destinations() {
     assert_eq!(strip, vec![base + 4, base, plx_ui::widgets::TAB_KEY_MOVIES, plx_ui::widgets::TAB_KEY_SHOWS,
         plx_ui::widgets::TAB_KEY_KIDS, plx_ui::widgets::TAB_KEY_DISCOVER, base + 3]);
 }
+
+struct NoPin;
+impl Drop for NoPin { fn drop(&mut self) { plx_data::kids::lock::load(None); } }
+
+/// However the app got off the Kids page (a restart opens Home), a child kept in goes back to it.
+#[test]
+fn a_child_kept_in_is_brought_back_to_kids() {
+    use plx_data::kids::lock;
+    let (_off, _no_pin) = (Off, NoPin);
+    plx_appkit::own_layout::show(true);
+    let mut w = World::new("own-kids-lock");
+    lock::load(Some(br#"{"pin":"1234","inside":true}"#));
+    movies(&mut w);
+    assert!(matches!(w.d.top_arg(), Some(AppArg::Kids)));
+    lock::leave();
+    movies(&mut w);
+    assert_eq!(at(&w).0, "for you", "out with the PIN is out");
+    super::nav_select_tab(&mut w.d, AppArg::Kids);
+    w.frames(60);
+    assert!(lock::holds(), "and coming back closes it again");
+}

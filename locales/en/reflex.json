@@ -68,5 +68,55 @@
     "value": "New shows",
     "description": "Reflex: a Kids row, the newest shows.",
     "translate": false
+  },
+  "reflex.kids.lock": {
+    "value": "Set PIN",
+    "description": "Reflex: the Kids page, the button that sets a PIN for leaving it.",
+    "translate": false
+  },
+  "reflex.kids.unlock": {
+    "value": "Turn off PIN",
+    "description": "Reflex: the Kids page, the button that stops asking for a PIN.",
+    "translate": false
+  },
+  "reflex.kids.pin.leave": {
+    "value": "Leave Kids?",
+    "description": "Reflex: the Kids PIN panel, its title when leaving the page.",
+    "translate": false
+  },
+  "reflex.kids.pin.off": {
+    "value": "Turn off the PIN?",
+    "description": "Reflex: the Kids PIN panel, its title when turning the PIN off.",
+    "translate": false
+  },
+  "reflex.kids.pin.new": {
+    "value": "Choose a PIN",
+    "description": "Reflex: the Kids PIN panel, its title when setting one.",
+    "translate": false
+  },
+  "reflex.kids.pin.again": {
+    "value": "Enter it again",
+    "description": "Reflex: the Kids PIN panel, its title when confirming a new PIN.",
+    "translate": false
+  },
+  "reflex.kids.pin.keys": {
+    "value": "Use the number buttons on the remote",
+    "description": "Reflex: the Kids PIN panel, its hint.",
+    "translate": false
+  },
+  "reflex.kids.pin.wrong": {
+    "value": "That PIN is not right",
+    "description": "Reflex: the Kids PIN panel, after a wrong PIN.",
+    "translate": false
+  },
+  "reflex.kids.pin.differ": {
+    "value": "Those did not match. Choose a PIN again",
+    "description": "Reflex: the Kids PIN panel, when the confirmation differs.",
+    "translate": false
+  },
+  "reflex.kids.pin.back": {
+    "value": "Back to stay in Kids",
+    "description": "Reflex: the Kids PIN panel, how to close it.",
+    "translate": false
   }
 }

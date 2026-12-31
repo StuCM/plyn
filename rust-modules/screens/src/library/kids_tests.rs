@@ -2,7 +2,7 @@ use super::*;
 use crate::library::kids::KidsScreen;
 use crate::library::toolbar;
 use crate::registry::HomeTab;
-use plx_data::kids::{asking, Tab};
+use plx_data::kids::{asking, lock, Tab};
 use super::recommended_tests::{Fixture, HostFixture, ENTRY};
 use plx_ui::widgets::{TAB_KEY_DISCOVER, TAB_KEY_KIDS};
 
@@ -53,6 +53,53 @@ fn a_frame_tells_no_library_anything() {
         assert!(asked(&said).is_empty());
         assert!(!said.iter().any(|fx| matches!(fx, Fx::App(AppFx::Store(StoreId::Browse, _)))));
     }
+}
+
+fn key(key: Key, sym: u32) -> ScreenEvent<HostFixture> {
+    ScreenEvent::Input(plx_machine::machine::InputEvent { at: Default::default(), source: plx_machine::machine::Source::Script,
+        kind: InputKind::Key { key, sym, wcode: 0, edge: Edge::Down, at_edge: false } })
+}
+
+fn type_in(page: &mut KidsScreen, fixture: &Fixture, digits: &str) -> bool {
+    digits.bytes().any(|d| !asked(&step(page, fixture, &key(Key::Other, u32::from(d)))).is_empty())
+}
+
+struct NoPin;
+impl Drop for NoPin { fn drop(&mut self) { lock::load(None); } }
+
+#[test]
+fn a_pin_is_typed_twice_and_then_every_way_out_asks_for_it() {
+    let _guard = plx_base::testlock::serial();
+    let _no_pin = NoPin;
+    lock::load(None);
+    let fixture = Fixture::shelves(&["New films"], 3);
+    let mut page = KidsScreen::new(ENTRY, InstanceId(19));
+    let set = ScreenEvent::Activate(crate::library::tabs::ALL);
+    step(&mut page, &fixture, &set);
+    type_in(&mut page, &fixture, "12341235");
+    assert!(!lock::on(), "the two differ");
+    type_in(&mut page, &fixture, "12341234");
+    assert!(lock::on() && lock::opens("1234"));
+    let label = Focusable::<HostFixture>::a11y(&page, &crate::library::tabs::ALL, &fixture.cx(None)).unwrap().label.unwrap().into_owned();
+    assert_eq!(label, plx_os::i18n::msg::reflex_kids_unlock(), "the button says what it does now");
+
+    for way_out in [ScreenEvent::Activate(TAB_KEY_DISCOVER), ScreenEvent::Activate(plx_ui::widgets::TAB_KEY_CHIP), key(Key::Back, 0)] {
+        assert!(asked(&step(&mut page, &fixture, &way_out)).is_empty());
+        assert!(!type_in(&mut page, &fixture, "9999"), "a wrong PIN");
+        assert!(asked(&step(&mut page, &fixture, &ScreenEvent::Activate(TAB_KEY_DISCOVER))).is_empty(), "no press gets past the panel");
+        step(&mut page, &fixture, &key(Key::Back, 0));
+        assert!(!type_in(&mut page, &fixture, "1234"), "Back stays, and the panel is gone");
+    }
+
+    step(&mut page, &fixture, &ScreenEvent::Activate(TAB_KEY_DISCOVER));
+    assert!(lock::holds());
+    assert!(type_in(&mut page, &fixture, "1234"));
+    assert!(!lock::holds() && lock::on(), "out, with the PIN still set");
+
+    step(&mut page, &fixture, &set);
+    type_in(&mut page, &fixture, "1234");
+    assert!(!lock::on(), "turned off");
+    assert_eq!(asked(&step(&mut page, &fixture, &ScreenEvent::Activate(TAB_KEY_DISCOVER))).len(), 1);
 }
 
 pub(crate) fn kids_conforms() -> plx_ui::a11y::Namespaces {

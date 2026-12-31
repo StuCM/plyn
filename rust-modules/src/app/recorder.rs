@@ -2911,7 +2911,7 @@ mod tests {
         // Reflex's Discover page adds `AppArg::Discover` and `DiscoverScreen::SHAPE` (only the screen half
         // moves): previously 0x345a_ffcb_245a_001f.
         // Reflex's Kids page adds `AppArg::Kids` and `KidsScreen::SHAPE`: previously 0x8975_081d_7c1e_a166.
-        assert_eq!(state_fp(), 0x968b_c273_db9b_d92b, "current V13 producer census");
+        assert_eq!(state_fp(), 0x716a_d846_07b5_e465, "current V13 producer census");
         assert_ne!(state_fp(), 0x8975_081d_7c1e_a166, "the census before AppArg::Kids");
         assert_ne!(state_fp(), 0x345a_ffcb_245a_001f, "the census before AppArg::Discover");
         assert_ne!(state_fp(), 0x14cb_b288_c056_fd99, "the census before AppArg::UpdatePanel");

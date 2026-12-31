@@ -749,6 +749,7 @@ fn content_command(app: &mut ScreenCommandApp<'_, '_>, source: MachineId, reques
     let Some(entry) = app.pages.nav.entry_of_instance(instance) else { return AppCommandOutcome::RetiredSender };
     if !holds_input(app.pages, entry) { return AppCommandOutcome::Refused; }
     match request {
+            ContentReq::Push(arg) if super::kids::keeps_in(&arg) => return AppCommandOutcome::Refused,
             ContentReq::Push(arg) => {
                 halt_screen_preview(app);
                 // The page's own press frame captured `ret`, so it rides the request rather than

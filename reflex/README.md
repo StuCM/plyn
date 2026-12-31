@@ -26,6 +26,7 @@ Please do not report Reflex's bugs to Płyń.
 | A film or show on two servers is one entry in Continue Watching and Search; removing it from Continue Watching removes every copy | `rust-modules/data/src/one_title.rs`, hooks in `data/src/stores/deck_group.rs`, `data/src/search.rs`, `data/src/viewstate.rs` |
 | Home's own rows: *Continue watching* (films), *Your next episodes*, one *Recently added* | `rust-modules/data/src/pms/own_rows.rs`, hooks in `data/src/pms.rs` (`HubsView`, `commit`), `screens/src/home/mod.rs`, `screens/src/registry.rs` (`is_deck`), `src/app/content.rs` |
 | Kids tab: films and shows rated for children from every favourite library, by upstream's *Recommended* page | `rust-modules/data/src/kids.rs` (ratings, reads), `screens/src/library/kids.rs` (page), `src/app/kids.rs` (starts the reads), hooks in `screens/src/library/recommended.rs`, `tabs.rs`, `screens/src/registry.rs`, `src/app/bridge.rs`, `chrome.rs`, `content.rs` |
+| A PIN to leave Kids: off until set there; a restart or a link comes back to Kids; a title's page offers no others | `rust-modules/data/src/kids/lock.rs`, `screens/src/library/kids/pin.rs`, `src/app/kids.rs` (`keep_in`, `keeps_in`), hooks in `data/src/metadata.rs`, `src/app/boot.rs`, `content.rs` |
 | Discover tab (empty for now) | `rust-modules/screens/src/discover/` |
 
 ## Building

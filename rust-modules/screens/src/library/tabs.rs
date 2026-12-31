@@ -22,7 +22,7 @@ pub(super) fn elem_at(i: usize) -> Option<u32> {
 }
 
 pub(super) fn elems() -> Vec<u32> {
-    TABS.iter().filter(|(_, listing)| *listing != Listing::All || plx_data::kids::asking().is_none()).map(|(elem, _)| *elem).collect()
+    TABS.iter().map(|(elem, _)| *elem).collect()
 }
 
 /// The page `elem` is the tab of, `None` for anything else and while the tabs are off.
