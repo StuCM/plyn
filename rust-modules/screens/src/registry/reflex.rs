@@ -1,6 +1,6 @@
 //! **Reflex: what each page this fork adds is** (`plx_ui::reflex::OwnTab`): its label and its mount.
 //! The screens themselves are named in `registry.rs`, the one file that may (`ci/check-deps.sh`, `sibling`).
-use crate::registry::{AppArg, LibraryLike, PageMemory};
+use crate::registry::{AppArg, HomeLike, LibraryLike, PageMemory};
 use plx_machine::machine::{EntryId, Host, InstanceId};
 use plx_ui::reflex::OwnTab;
 use plx_ui::screen::{ReturnState, Screen};
@@ -23,6 +23,15 @@ pub(crate) fn mount<H: Host<Arg = AppArg> + LibraryLike>(
             Box::new(page)
         }
     }
+}
+
+/// Home, while the own layout is on.
+pub(crate) fn mount_home<H: Host<Arg = AppArg> + HomeLike>(
+    id: InstanceId, entry: EntryId, ret: &ReturnState<u32, PageMemory>,
+) -> Box<dyn Screen<H>> {
+    let mut page = super::home::reflex::OwnHomeScreen::new(entry, id);
+    if let PageMemory::Home(memory) = &ret.memory { page.restore(memory); }
+    Box::new(page)
 }
 
 #[cfg(test)]

@@ -85,3 +85,6 @@ pub(crate) fn boot_page(d: &mut Dispatcher<AppHost>) {
 #[cfg(test)]
 #[path = "reflex_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "reflex_home_tests.rs"]
+mod home_tests;

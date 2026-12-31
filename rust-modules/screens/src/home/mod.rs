@@ -5082,5 +5082,6 @@ impl<H: HomeLike> CardSource<H> for HomeCards<'_, '_, '_> {
     }
 }
 
+pub mod reflex; // Reflex: its own Home page over these rows
 mod idle_art;
 pub use idle_art::{draw_dvd, BrandAssets, IdleSlides};

@@ -3347,6 +3347,7 @@ where
                 )));
                 Box::new(screen)
             }
+            AppArg::Home if plx_appkit::own_layout::on() => reflex::mount_home(id, entry, ret),
             AppArg::Home => {
                 let mut page = crate::home::HomeScreen::new(entry, id);
                 if let PageMemory::Home(memory) = &ret.memory { page.restore(memory); }
@@ -4633,5 +4634,5 @@ mod home_tab_tests {
 }
 
 pub mod reflex;
-use crate::{discover, library}; // the screens `reflex` mounts
+use crate::{discover, home, library}; // the screens `reflex` mounts
 pub(crate) mod sort_info;
