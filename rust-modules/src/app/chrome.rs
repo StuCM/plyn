@@ -61,7 +61,7 @@ fn strip_keys(directory: DirectoryView<'_>, live_tv: bool) -> Vec<u32> {
     }));
     if plx_appkit::own_layout::on() {
         keys.retain(|key| *key != widgets::TAB_KEY_VIDEOS);
-        keys.extend([widgets::TAB_KEY_KIDS, widgets::TAB_KEY_DISCOVER, widgets::TAB_KEY_SEARCH]);
+        keys.extend([widgets::TAB_KEY_KIDS, widgets::TAB_KEY_DISCOVER, widgets::TAB_KEY_WATCHLIST, widgets::TAB_KEY_SEARCH]);
         return keys;
     }
     if live_tv { keys.push(widgets::TAB_KEY_LIVETV); }
