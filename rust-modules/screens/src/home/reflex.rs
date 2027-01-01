@@ -74,6 +74,8 @@ pub struct OwnHomeScreen {
     ink: Spring,
     /// The tile focus is on, and since when (ms).
     rest: (Option<u32>, u32),
+    /// Nobody has touched the page since it opened: it stays on its first title as the servers answer.
+    opening: bool,
 }
 
 fn same(a: Option<&Arc<PmsMovie>>, b: Option<&Arc<PmsMovie>>) -> bool {
@@ -89,10 +91,11 @@ impl OwnHomeScreen {
         let mut page = HomeScreen::new(entry, id);
         page.grid.scroll_target = GRID_TOP_Y - PAIR_LINE;
         page.grid.scroll_y.jump(page.grid.scroll_target);
-        Self { page, backdrop: Backdrop::new(), title: None, text: None, ink: Spring::at(0.0), rest: (None, 0) }
+        Self { page, backdrop: Backdrop::new(), title: None, text: None, ink: Spring::at(0.0), rest: (None, 0), opening: true }
     }
 
     pub fn restore(&mut self, memory: &HomeMemory) {
+        self.opening = false;
         self.page.restore(memory);
     }
 
@@ -163,6 +166,16 @@ impl OwnHomeScreen {
             }
         }
         handled
+    }
+
+    /// A server that answers late puts newer titles before the one focus opened on.
+    fn hold_first<H: HomeLike>(&self, cx: &Cx<'_, H>, fx: &mut Effects<'_, H>) {
+        let Some(elem) = self.first_card().filter(|_| self.opening) else { return };
+        let Some(at) = cx.focus.current.filter(|key| key.entry == self.page.entry) else { return };
+        if at.elem != elem && self.page.focused_grid(Some(at)).is_some() {
+            fx.push(Fx::Deliver(MachineId::Instance(self.page.instance),
+                Delivery::Screen(ScreenEvent::Enter(Enter::Fresh { focus: FocusTarget::Elem(FocusKey { elem, ..at }) }))));
+        }
     }
 
     fn focused_title(&self, view: HubsView<'_>, focus: Option<FocusKey<u32>>) -> Option<Arc<PmsMovie>> {
@@ -310,6 +323,7 @@ fn draw_text(m: &PmsMovie, p: Painter, measure: &dyn Measure) {
 impl<H: HomeLike> Machine<H> for OwnHomeScreen {
     type Ev = ScreenEvent<H>;
     fn step(&mut self, ev: &Self::Ev, cx: &Cx<'_, H>, fx: &mut Effects<'_, H>) -> Handled {
+        if matches!(ev, ScreenEvent::Input(_)) { self.opening = false; }
         if self.stands() {
             match ev {
                 ScreenEvent::Input(InputEvent { kind: InputKind::Key { key: Key::Back, edge: Edge::Down, .. }, .. }) => {
@@ -351,6 +365,7 @@ impl<H: HomeLike> Machine<H> for OwnHomeScreen {
         self.hold();
         // there is no disc, so nobody need read the Watchlist for one
         if self.stands() { self.page.disc.shown = None; }
+        self.hold_first(cx, fx);
         self.follow(*tick, cx, fx);
         handled
     }
@@ -358,7 +373,7 @@ impl<H: HomeLike> Machine<H> for OwnHomeScreen {
 
 impl LogicalState for OwnHomeScreen {
     fn write(&self, c: &mut Canon) {
-        let Self { page, backdrop: _, title: _, text: _, ink: _, rest: _ } = self;
+        let Self { page, backdrop: _, title: _, text: _, ink: _, rest: _, opening: _ } = self;
         page.write(c);
     }
     fn probe(&self, out: &mut String) { self.page.probe(out); }

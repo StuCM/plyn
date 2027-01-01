@@ -337,3 +337,26 @@ fn the_wheel_goes_a_row_at_a_time() {
     for row in [1, 2, 3, 4, 4] { rig.page.wheel(-1.0); assert_eq!(rig.page.page.grid.scroll_target, rig.page.scroll_of(row)); }
     for row in [3, 2, 1, 0, 0] { rig.page.wheel(1.0); assert_eq!(rig.page.page.grid.scroll_target, rig.page.scroll_of(row)); }
 }
+
+/// A second server's answer arrives after the page opened, with newer titles than the first's.
+#[test]
+fn until_it_is_touched_home_stays_on_its_first_title() {
+    let _guard = plx_base::testlock::serial();
+    let _ours = Ours::on();
+    let sent = |rig: &mut Rig| {
+        rig.ms += 16;
+        rig.step(ScreenEvent::Tick(Tick { ms: rig.ms, dt_us: 16_667 })).into_iter().find_map(|fx| match fx {
+            Fx::Deliver(_, Delivery::Screen(ScreenEvent::Enter(Enter::Fresh { focus: FocusTarget::Elem(key) }))) => Some(key.elem),
+            _ => None,
+        })
+    };
+    let mut rig = own(3, 2);
+    let first = rig.page.first_card();
+    assert_eq!(sent(&mut rig), None, "nothing has focus yet");
+    rig.focus(0, 0, By::Restore);
+    assert_eq!(sent(&mut rig), None, "it is there");
+    rig.focus(0, 2, By::Reconcile);
+    assert_eq!(sent(&mut rig), first, "newer titles came before it");
+    rig.key(Key::Right);
+    assert_eq!(sent(&mut rig), None, "whoever pressed a key chose where they are");
+}
