@@ -36,6 +36,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 pub mod record;
 pub mod initial;
 pub mod own_rows;
+pub mod own_deck;
 
 /// The rows a paged store holds in its active viewport band, the cut applied to what a screen
 /// asks, and the shared Adaptive Replacement Cache (`ArcCache`) bounding retained row metadata:
@@ -2752,7 +2753,8 @@ fn with_lookahead(build: &mut SourceBuild, sid: ServerId,
     list: impl FnMut(usize, usize) -> Option<plx_plex::plex::MediaContainer>) {
     if build.cw.is_empty() || build.lane.done { return; }
     build.lane.rows = build.cw.clone();
-    let _ = deck::read_ahead(sid, &mut build.lane, MAX_SHELF_ITEMS, &[], list);
+    let rows = if crate::one_title::on() { own_deck::READ } else { MAX_SHELF_ITEMS };
+    let _ = deck::read_ahead(sid, &mut build.lane, rows, &[], own_deck::listing(list));
 }
 
 /// Project one source's `/hubs` + `/hubs/continueWatching` responses into its [`SourceBuild`].
@@ -3179,7 +3181,7 @@ fn merge_with_scope(srcs: &[Src], scope: &BrowseScope) -> HubBuild {
             cw.sort_by(|a, b| b.1.last_viewed_at.cmp(&a.1.last_viewed_at));
             (crate::stores::deck_group::present(cw, &roster, pins), 0, false)
         };
-    cw.truncate(MAX_SHELF_ITEMS);
+    cw.truncate(own_deck::window());
     for (h, c) in &cw {
         new_cat.push(Arc::clone(&c.m));
         row_handle.push(h);
@@ -3471,7 +3473,9 @@ impl Src {
         let request = HubRequest {
             gen: generation, seq: mint(), sid: self.sid, key,
             page: self.page.clone(),
-            lane: self.last.as_ref().filter(|build| build.lane.placed).map(|build| (build.lane.clone(), Vec::new())),
+            lane: self.last.as_ref().filter(|build| build.lane.placed)
+                .filter(|_| self.page.is_some() || !crate::one_title::on()).map(|build| (build.lane.clone(), Vec::new())),
+            whole_deck: crate::one_title::on(),
             window: self.page.as_ref().and_then(|page| self.last.as_ref().and_then(|build|
                 find_shelf(&build.shelves, &page.id, &page.key)).cloned().map(|mut shelf| {
                     // A row returning to the ring reads forward from where its window began.
@@ -3622,6 +3626,8 @@ pub struct HubRequest {
     /// The Continue Watching lane this source holds once the deck is placed on it, and the sections
     /// the user hid: a deck page reads from it, a refresh reloads it at its own offsets.
     lane: Option<(deck::Lane, Vec<i64>)>,
+    /// Reflex: see [`own_deck`]. A whole deck is not reloaded where it stood: the read brings all of it.
+    whole_deck: bool,
 }
 
 impl HubRequest {
@@ -3648,10 +3654,11 @@ impl HubRequest {
     /// The request's IO body: read the server through `client`, which is the registry's object for
     /// [`HubRequest::server`]'s key. `None` is a failed read, never "the server returned nothing".
     fn fetch(&self, client: &'static plx_plex::plex::Client) -> Option<SourceBuild> {
+        let _switch = own_deck::carry(self.whole_deck);
         match &self.page {
             Some(page) if page.id == DECK_ID => {
                 let (mut lane, hidden) = self.lane.clone()?;
-                let list = |start: usize, size: usize| client.continue_watching_page(start as i64, size as i64);
+                let list = own_deck::listing(|start: usize, size: usize| client.continue_watching_page(start as i64, size as i64));
                 let read = if page.before {
                     deck::read_behind(self.sid, &mut lane, deck::PAGE, &hidden, list, |keys| many_items(client, keys))
                 } else {

@@ -33,7 +33,10 @@ use std::collections::HashSet;
 use plx_plex::plex::{MediaContainer, Metadata, ServerId};
 
 use super::paging;
-use crate::pms::{clean, CwItem, HUB_FETCH_COUNT, MAX_SHELF_ITEMS};
+#[cfg(test)]
+use crate::pms::MAX_SHELF_ITEMS;
+use crate::pms::{clean, CwItem, HUB_FETCH_COUNT};
+use crate::pms::own_deck::window;
 
 /// Rows per server request, and the lookahead each lane keeps.
 pub(crate) const PAGE: usize = HUB_FETCH_COUNT as usize;
@@ -265,7 +268,7 @@ pub(crate) fn place(lanes: &mut [Lane], previews: &[&[CwItem]]) {
     }
     if fresh.is_empty() { return; }
     if fresh.len() == lanes.len() {
-        take(lanes, true, MAX_SHELF_ITEMS, &vec![true; lanes.len()]);
+        take(lanes, true, window(), &vec![true; lanes.len()]);
         return;
     }
     let bounds = {
@@ -278,7 +281,7 @@ pub(crate) fn place(lanes: &mut [Lane], previews: &[&[CwItem]]) {
         }
     };
     let Some((first, last)) = bounds else {
-        take(lanes, true, MAX_SHELF_ITEMS, &vec![true; lanes.len()]);
+        take(lanes, true, window(), &vec![true; lanes.len()]);
         return;
     };
     // The lanes that held the deck before this call, judged before the joiners are seated.
@@ -336,7 +339,7 @@ fn take(lanes: &mut [Lane], forward: bool, n: usize, usable: &[bool]) -> usize {
 
 /// Lets go of the cards past the bound: the oldest ones on a forward move, the newest on a backward.
 fn drop_excess(lanes: &mut [Lane], forward: bool) {
-    while shown_count(lanes) > MAX_SHELF_ITEMS {
+    while shown_count(lanes) > window() {
         let mut pick: Option<(usize, usize)> = None;
         for (i, lane) in lanes.iter().enumerate() {
             let at = if forward { lane.rows.iter().position(|row| (lane.lo..lane.hi).contains(&row.position)) }
@@ -373,9 +376,9 @@ pub(crate) fn fit(lanes: &mut [Lane]) {
     let at_head = lanes.iter().all(|lane| lane.lo == 0 && !lane.has_before());
     drop_excess(lanes, !at_head);
     let shown = shown_count(lanes);
-    if shown < MAX_SHELF_ITEMS {
-        let usable: Vec<bool> = lanes.iter().map(|lane| !short(lane, true, MAX_SHELF_ITEMS - shown)).collect();
-        take(lanes, true, MAX_SHELF_ITEMS - shown, &usable);
+    if shown < window() {
+        let usable: Vec<bool> = lanes.iter().map(|lane| !short(lane, true, window() - shown)).collect();
+        take(lanes, true, window() - shown, &usable);
     }
 }
 

@@ -100,7 +100,7 @@ pub const STRIP_WATCHLIST_ELEM: u32 = plx_ui::dispatch::STRIP_BASE + 5;
 pub const STRIP_LIVETV_ELEM: u32 = plx_ui::widgets::TAB_KEY_LIVETV;
 pub const STRIP_VIDEOS_ELEM: u32 = plx_ui::widgets::TAB_KEY_VIDEOS;
 
-const MAX_ITEMS: usize = plx_data::pms::MAX_SHELF_ITEMS;
+const MAX_ITEMS: usize = plx_data::pms::own_deck::MOST;
 /// **How much of a resting shelf's posters must stand above the bottom margin for the pointer to take
 /// focus onto them**, from the poster's top (0..1). The page rests the focused shelf at one fixed
 /// line (`ShelfColumn::rest`), so the shelf below it stands cut by the bottom margin by a few tens of px
