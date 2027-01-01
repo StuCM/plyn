@@ -32,8 +32,8 @@ fn the_deck_splits_and_every_recently_added_is_one_row_newest_first() {
         ("home.videos.recent", vec![card(1, "holiday", 0, 7, 50)]),
     ]);
     assert_eq!(rows(&items, &hubs), [
-        ("", vec!["film".to_string(), "film2".into()]),
-        (NEXT_EPISODES, vec!["ep".into()]),
+        ("", vec!["ep".to_string()]),
+        (FILMS, vec!["film".into(), "film2".into()]),
         (RECENT, vec!["both-too".into(), "old".into()]),
     ]);
 }
@@ -41,7 +41,9 @@ fn the_deck_splits_and_every_recently_added_is_one_row_newest_first() {
 #[test]
 fn an_empty_row_is_left_out_and_nothing_at_all_leaves_upstreams_rows() {
     let (items, hubs) = catalog(&[(DECK_ID, vec![card(0, "ep", 3, 2, 0)])]);
-    assert_eq!(rows(&items, &hubs), [(NEXT_EPISODES, vec!["ep".to_string()])]);
+    assert_eq!(rows(&items, &hubs), [("", vec!["ep".to_string()])]);
+    let (items, hubs) = catalog(&[(DECK_ID, vec![card(0, "film", 0, 2, 0)])]);
+    assert_eq!(rows(&items, &hubs), [(FILMS, vec!["film".to_string()])]);
     let (items, hubs) = catalog(&[("home.playlists", vec![card(0, "list", 0, 9, 99)])]);
     assert!(rows(&items, &hubs).is_empty());
     assert!(of(&items, &hubs, &Default::default()).is_none(), "off");
@@ -50,8 +52,8 @@ fn an_empty_row_is_left_out_and_nothing_at_all_leaves_upstreams_rows() {
 #[test]
 fn plexs_lists_stand_between_the_deck_and_recently_added_and_never_alone() {
     let list = |id, cards: Vec<Arc<PmsMovie>>| crate::plex_lists::ListRow { id, title: id.into(), items: cards };
-    crate::plex_lists::show_for_test(vec![list("reflex.top", vec![card(0, "top", 0, 1, 0)]),
-        list("reflex.trending", vec![card(0, "film", 0, 2, 0), card(1, "t2", 0, 3, 0)])], Default::default());
+    crate::plex_lists::show_for_test(vec![list("reflex.top.films", vec![card(0, "top", 0, 1, 0)]),
+        list("reflex.trending.films", vec![card(0, "film", 0, 2, 0), card(1, "t2", 0, 3, 0)])], Default::default());
     let mut played = (*card(0, "film", 0, 2, 0)).clone();
     played.resume_ms = 9;
     let (items, hubs) = catalog(&[(DECK_ID, vec![Arc::new(played), card(0, "ep", 3, 4, 0)]), ("home.movies.recent", vec![card(0, "new", 0, 5, 1)])]);
@@ -63,7 +65,7 @@ fn plexs_lists_stand_between_the_deck_and_recently_added_and_never_alone() {
     let alone = of(&[], &[], &ledger);
     crate::one_title::show(false);
     crate::plex_lists::show_for_test(Vec::new(), Default::default());
-    assert_eq!(own.iter().map(|row| row.id).collect::<Vec<_>>(), ["", NEXT_EPISODES, "reflex.top", "reflex.trending", RECENT]);
+    assert_eq!(own.iter().map(|row| row.id).collect::<Vec<_>>(), ["", FILMS, "reflex.top.films", "reflex.trending.films", RECENT]);
     assert_eq!(own[3].items[0].resume_ms, 9, "a title Home already holds is the same tile");
     assert!(!own[3].items[1].watched && marked[3].items[1].watched, "a mark made since shows");
     assert!(alone.is_none(), "an empty Home stays an empty Home");
@@ -83,7 +85,7 @@ fn a_landing_makes_the_rows_again_over_the_same_catalog() {
     store.relist();
     assert!(titles(&store) == before, "upstream's rows are not ours to make again");
     crate::one_title::show(true);
-    crate::plex_lists::show_for_test(vec![crate::plex_lists::ListRow { id: "reflex.trending", title: "T".into(), items: vec![card(0, "t", 0, 1, 0)] }], Default::default());
+    crate::plex_lists::show_for_test(vec![crate::plex_lists::ListRow { id: "reflex.trending.films", title: "T".into(), items: vec![card(0, "t", 0, 1, 0)] }], Default::default());
     store.relist();
     let with = titles(&store);
     crate::plex_lists::show_for_test(Vec::new(), Default::default());
@@ -92,4 +94,17 @@ fn a_landing_makes_the_rows_again_over_the_same_catalog() {
     crate::one_title::show(false);
     assert!(with.1.contains(&"T".to_owned()) && !without.1.contains(&"T".to_owned()), "{with:?} {without:?}");
     assert!(before.0 != with.0 && with.0 != without.0);
+}
+
+/// Either half says there is more of the deck, and which of it this is.
+#[test]
+fn both_continue_watching_rows_are_the_deck_and_page_it() {
+    let (items, mut hubs) = catalog(&[(DECK_ID, vec![card(0, "film", 0, 1, 0), card(0, "ep", 3, 2, 0)]), ("home.movies.recent", vec![card(0, "new", 0, 3, 1)])]);
+    hubs[0].offset = 12;
+    crate::one_title::show(true);
+    let own = of(&items, &hubs, &Default::default()).unwrap();
+    crate::one_title::show(false);
+    let told: Vec<_> = own.iter().map(|row| row.hub(&hubs)).map(|hub| (hub.title, hub.source, hub.more, hub.offset)).collect();
+    assert_eq!(told, [("Continue watching", "TV shows", true, 12), ("Continue watching", "Films", true, 12), ("Recently added", "", false, 0)]);
+    assert!(matches!(own[0].hub(&hubs).identity, Some(HubIdentity::ContinueWatching)), "a show's tile outlives its episode");
 }

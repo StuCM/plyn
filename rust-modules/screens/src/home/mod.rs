@@ -53,6 +53,7 @@ use super::clock_readout::ClockWatch;
 fn hub_page_cmd(hub: &HubRef<'_>,
     make: impl FnOnce(plx_plex::plex::ServerId, String, String) -> HubsCmd) -> Option<HubsCmd> {
     match hub.identity {
+        Some(HubIdentity::Identifier { id: plx_data::pms::own_rows::FILMS, .. }) => reflex::films_page(hub, make),
         Some(HubIdentity::Identifier { sid, id, key }) => Some(make(sid, id.into(), key.into())),
         // The merged deck is every server's lane, so the ask names no server of its own: the store
         // reads whichever lanes the move needs. Any card's server fills the slot the command has.
@@ -3962,7 +3963,7 @@ impl<H: HomeLike> Machine<H> for HomeScreen {
                             let count = hub.elems.len();
                             let style = kind_style(hub.kind());
                             let scroll = ui_cards::scroll_into_view(shelf.scroll(), col, count,
-                                style.w, style.gap, SCR_W - 2.0 * MARGIN_X);
+                                style.w, style.gap, SCR_W - 2.0 * style.margin_x);
                             shelf.restore_scroll(scroll, count);
                         }
                         self.grid.scroll_target = self.rest_scroll_of(row);
@@ -4428,7 +4429,7 @@ fn hero_rects(measure: &dyn Measure, item: &PmsMovie, label: &std::ffi::CStr, in
 }
 
 fn card_x(style: &RowStyle, col: usize, scroll: f32) -> f32 {
-    MARGIN_X + col as f32 * (style.w + style.gap) - scroll
+    style.margin_x + col as f32 * (style.w + style.gap) - scroll
 }
 #[cfg(test)]
 fn col_at(x: f32, scroll: f32, count: usize) -> Option<usize> {
@@ -4443,9 +4444,11 @@ enum HomeRowKind {
     Episode,
     Live,
     Poster,
+    Own(reflex::OwnRow),
 }
 
 fn row_kind(identity: &HomeHubIdentity, landscape: bool) -> HomeRowKind {
+    if let Some(own) = reflex::OwnRow::of(identity) { return HomeRowKind::Own(own) }
     if *identity == HomeHubIdentity::ContinueWatching {
         HomeRowKind::Deck
     } else if is_live_hub(identity) {
@@ -4468,6 +4471,7 @@ fn kind_style(kind: HomeRowKind) -> &'static RowStyle {
         HomeRowKind::Episode => &RowStyle::EPISODE,
         HomeRowKind::Live => &RowStyle::CHANNEL,
         HomeRowKind::Poster => &RowStyle::HOME,
+        HomeRowKind::Own(own) => own.style(),
     }
 }
 
@@ -4490,7 +4494,7 @@ fn rebuild_shelf(
         .and_then(|k| projection.elems.iter().position(|e| *e == k.elem));
     if let Some(col) = focused_col {
         let scroll = ui_cards::scroll_into_view(
-            old_scroll.unwrap_or(0.0), col, count, want.w, want.gap, SCR_W - 2.0 * MARGIN_X,
+            old_scroll.unwrap_or(0.0), col, count, want.w, want.gap, SCR_W - 2.0 * want.margin_x,
         );
         shelf.restore_scroll(scroll, count);
     } else if let Some(scroll) = old_scroll {
@@ -4518,6 +4522,7 @@ fn kind_policy(kind: HomeRowKind, policy: plx_ui::caption_policy::CaptionPolicy)
         HomeRowKind::Deck => Some(crate::registry::captions::NOTHING_UNDER_STILLS),
         HomeRowKind::Episode => None,
         HomeRowKind::Poster => Some(policy),
+        HomeRowKind::Own(_) => Some(crate::registry::captions::NOTHING_UNDER_STILLS),
     }
 }
 fn kind_band_h(kind: HomeRowKind, policy: plx_ui::caption_policy::CaptionPolicy) -> f32 {
@@ -4858,6 +4863,7 @@ impl<H: HomeLike> CardSource<H> for GhostCards<'_> {
         self.cards.iter().position(|c| c.is_some_and(|(elem, ..)| elem == e))
     }
     fn art(&self, i: usize) -> Art<'_> {
+        if plx_appkit::own_layout::on() { return Art::Poster(self.facts(i)) }
         Art::Still(self.facts(i))
     }
     fn label(&self, _i: usize) -> ui_cards::TileLabel {
@@ -4869,6 +4875,7 @@ impl<H: HomeLike> CardSource<H> for GhostCards<'_> {
     }
     /// The fading still keeps the footer it had ([`tile_facts::deck_overlay`](crate::registry::tile_facts::deck_overlay)).
     fn overlay(&self, p: Painter, i: usize, tile: &ui_cards::Tile, measure: &dyn plx_machine::machine::Measure) {
+        if plx_appkit::own_layout::on() { return }
         if let Some(facts) = self.facts(i) { crate::registry::tile_facts::deck_overlay(p, &facts, tile, measure, self.deck_press, self.footer_alpha) }
     }
     fn loaded(&self, i: usize) -> bool {
@@ -5022,7 +5029,7 @@ impl<H: HomeLike> CardSource<H> for HomeCards<'_, '_, '_> {
         let facts = self.facts(i);
         match self.kind() {
             HomeRowKind::Deck | HomeRowKind::Episode => Art::Still(facts),
-            HomeRowKind::Live | HomeRowKind::Poster => Art::Poster(facts),
+            HomeRowKind::Live | HomeRowKind::Poster | HomeRowKind::Own(_) => Art::Poster(facts),
         }
     }
 
@@ -5032,7 +5039,7 @@ impl<H: HomeLike> CardSource<H> for HomeCards<'_, '_, '_> {
     fn label(&self, i: usize) -> ui_cards::TileLabel {
         let Some(item) = self.item(i) else { return ui_cards::TileLabel::default() };
         match self.kind() {
-            HomeRowKind::Deck => ui_cards::TileLabel::default(),
+            HomeRowKind::Deck | HomeRowKind::Own(_) => ui_cards::TileLabel::default(),
             HomeRowKind::Episode => crate::registry::captions::still_label(item, ""),
             HomeRowKind::Live => {
                 if let Some(ch) = self.channel(i) {
@@ -5044,8 +5051,7 @@ impl<H: HomeLike> CardSource<H> for HomeCards<'_, '_, '_> {
                     crate::registry::captions::live_label(item.summary.clone(), None)
                 }
             }
-            HomeRowKind::Poster => crate::registry::captions::shelf_label(&self.home.caption_policy, item,
-                self.home.rows.get(self.row).is_some_and(|row| row.identity.is_deck())),
+            HomeRowKind::Poster => crate::registry::captions::shelf_label(&self.home.caption_policy, item, false),
         }
     }
 
@@ -5068,7 +5074,7 @@ impl<H: HomeLike> CardSource<H> for HomeCards<'_, '_, '_> {
         match self.kind() {
             HomeRowKind::Deck => crate::registry::tile_facts::deck_overlay(p, &facts, tile, measure, self.home.deck_press, self.home.deck_footer.alpha()),
             HomeRowKind::Episode => plx_ui::widgets::still_overlay(p, &facts, tile.rect, tile.radius, plx_ui::widgets::StillFooter::Shelf, measure),
-            HomeRowKind::Live | HomeRowKind::Poster => {}
+            HomeRowKind::Live | HomeRowKind::Poster | HomeRowKind::Own(_) => {}
         }
     }
 

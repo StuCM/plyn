@@ -1,5 +1,6 @@
 //! **Reflex: its own Home page.** One layout: the focused title's artwork, logo, facts and summary over
-//! rows of tiles, the focused row always on one line ([`ROW_LINE`]).
+//! rows of slim tiles. The focused row rests on one line ([`ROW_LINE`]) with the next heading under it; the
+//! first of the two Continue watching rows rests higher, so that the second shows with it.
 //!
 //! The rows are upstream's [`HomeScreen`], held inside and kept on its shelves (`snap` at 1): keys, paging,
 //! item menus, landings and page memory are all its own. What is ours is where the rows rest, the artwork
@@ -9,16 +10,59 @@ use super::*;
 use plx_machine::machine::Stamped;
 use plx_ui::containers::tabs::STRIP;
 
-/// The base line of the focused row: its heading stands above, a poster's caption ends inside the margin.
-const ROW_LINE: f32 = 544.0;
-/// A row that has gone above the line is gone this many px up, before it reaches the text.
+/// The base line of the focused row: its heading stands above it, the next row's at the screen's foot.
+const ROW_LINE: f32 = 584.0;
+/// How much of the second Continue watching row's tiles shows under the first.
+const PAIR_PEEK: f32 = 96.0;
+/// The first one's line, for that.
+const PAIR_LINE: f32 = SCR_H - PAIR_PEEK - CARD_DY - ROW_STEP;
+const ROW_STEP: f32 = RowStyle::HOME.pitch_fixed() + ui_cards::LABEL_BAND_COLLAPSED;
+/// A row that has gone above its line is gone this many px up, before it reaches the text.
 const ROW_GONE: f32 = 110.0;
-/// The foot of the text block, clear of the focused row's heading.
-const TEXT_FOOT: f32 = 470.0;
+const PAIR_GONE: f32 = 40.0;
+/// The foot of the text block: one place for every row, clear of the highest heading.
+const TEXT_FOOT: f32 = 424.0;
+/// A figure's top from its tile's.
+const NUMBER_DY: f32 = 110.0;
 /// How long focus rests on a title before the page turns to it: no artwork is asked for before then.
 const REST_MS: u32 = 300;
 /// The text's fade, out and in.
 const K_TEXT: f32 = 260.0;
+
+/// Our rows' tiles: posters at upstream's size with nothing under them, and a Top 10's with room for its
+/// numbers between.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum OwnRow {
+    Slim,
+    Numbered,
+}
+
+const NUMBERED: RowStyle = RowStyle { gap: 192.0, margin_x: MARGIN_X + 162.0, ..RowStyle::HOME };
+
+impl OwnRow {
+    /// `None` while this page is off, and for a row that is upstream's.
+    pub(super) fn of(identity: &HomeHubIdentity) -> Option<Self> {
+        if !plx_appkit::own_layout::on() { return None; }
+        match identity {
+            HomeHubIdentity::ContinueWatching => Some(Self::Slim),
+            HomeHubIdentity::Identifier { id, .. } if id.starts_with(plx_data::plex_lists::TOP) => Some(Self::Numbered),
+            HomeHubIdentity::Identifier { id, .. } => id.starts_with("reflex.").then_some(Self::Slim),
+            _ => None,
+        }
+    }
+
+    pub(super) fn style(self) -> &'static RowStyle {
+        match self {
+            Self::Slim => &RowStyle::HOME,
+            Self::Numbered => &NUMBERED,
+        }
+    }
+}
+
+/// The films row is half of the deck, so its ask for more is the deck's.
+pub(super) fn films_page(hub: &HubRef<'_>, make: impl FnOnce(plx_plex::plex::ServerId, String, String) -> HubsCmd) -> Option<HubsCmd> {
+    hub_page_cmd(&HubRef { identity: Some(HubIdentity::ContinueWatching), ..*hub }, make)
+}
 
 pub struct OwnHomeScreen {
     page: HomeScreen,
@@ -43,7 +87,7 @@ fn is_hero(elem: u32) -> bool {
 impl OwnHomeScreen {
     pub fn new(entry: EntryId, id: InstanceId) -> Self {
         let mut page = HomeScreen::new(entry, id);
-        page.grid.scroll_target = GRID_TOP_Y - ROW_LINE;
+        page.grid.scroll_target = GRID_TOP_Y - PAIR_LINE;
         page.grid.scroll_y.jump(page.grid.scroll_target);
         Self { page, backdrop: Backdrop::new(), title: None, text: None, ink: Spring::at(0.0), rest: (None, 0) }
     }
@@ -65,9 +109,18 @@ impl OwnHomeScreen {
         self.page.rows.iter().find_map(|row| row.elems.first().copied())
     }
 
-    /// The scroll that rests `row` on the line.
+    /// Is `row` the first of both Continue watching rows?
+    fn leads_pair(&self, row: usize) -> bool {
+        row == 0 && self.page.rows.len() > 1 && self.page.rows[..2].iter().all(|row| row.identity.is_deck())
+    }
+
+    fn line_of(&self, row: usize) -> f32 {
+        if self.leads_pair(row) { PAIR_LINE } else { ROW_LINE }
+    }
+
+    /// The scroll that rests `row` on its line.
     fn scroll_of(&self, row: usize) -> f32 {
-        GRID_TOP_Y + self.page.shelf_top(row, None, 0.0) - ROW_LINE
+        GRID_TOP_Y + self.page.shelf_top(row, None, 0.0) - self.line_of(row)
     }
 
     /// Hold upstream's page on its shelves.
@@ -152,9 +205,10 @@ impl OwnHomeScreen {
         (art > 0.01).then(|| home_shade(shelf_fade(ROW_LINE + CARD_DY, art), art))
     }
 
-    /// How much of `row` is drawn (whole within a pixel of the line, where the scroll comes to rest): rows above the line are gone before they reach the text.
+    /// How much of `row` is drawn (whole within a pixel of its line, where the scroll comes to rest): rows above it are gone before they reach the text.
     fn row_alpha(&self, row: usize) -> f32 {
-        (1.0 - (ROW_LINE - 1.0 - self.page.grid.base_y(row)) / ROW_GONE).clamp(0.0, 1.0)
+        let gone = if self.leads_pair(row) { PAIR_GONE } else { ROW_GONE };
+        (1.0 - (self.line_of(row) - 1.0 - self.page.grid.base_y(row)) / gone).clamp(0.0, 1.0)
     }
 
     fn row_shows(&self, row: usize) -> bool {
@@ -174,6 +228,7 @@ impl OwnHomeScreen {
                     None => { ui_cards::draw_heading(p, hub.title, hub.source, MARGIN_X, y, f32::INFINITY, f.measure); }
                 }
             }
+            if self.page.row_style(row).gap == NUMBERED.gap { draw_numbers(p, shelf, hub.items.len()); }
             if shelf.has_ghosts() {
                 shelf.paint_ghosts(f, p, &self.page.ghost_source(shelf), self.page.section(row));
             }
@@ -212,14 +267,26 @@ impl OwnHomeScreen {
 
     /// The wheel moves the page a row at a time and leaves focus where it is.
     fn wheel(&mut self, dy: f32) {
-        let last = self.page.rows.len().saturating_sub(1);
+        let at = self.page.grid.scroll_target;
+        let mut rests = (0..self.page.rows.len()).map(|row| self.scroll_of(row));
+        let to = if dy < 0.0 { rests.find(|y| *y > at + 1.0) } else { rests.rfind(|y| *y < at - 1.0) };
         self.page.free = true;
-        self.page.grid.scroll_target = (self.page.grid.scroll_target - dy * ROW_PITCH).clamp(self.scroll_of(0), self.scroll_of(last));
+        if let Some(to) = to.filter(|_| dy != 0.0) { self.page.grid.scroll_target = to; }
     }
 }
 
 fn hero(title: Option<&Arc<PmsMovie>>) -> Option<HeroRef<'_>> {
     title.map(|item| HeroRef { item, source: "" })
+}
+
+/// A Top 10's numbers, under its tiles.
+fn draw_numbers(p: Painter, shelf: &Shelf, count: usize) {
+    use plx_ui::reflex::numbers;
+    for number in 1..=count {
+        let tile = card_x(&NUMBERED, number - 1, shelf.scroll());
+        let x = tile + numbers::before_tile(number);
+        if on_axis(x, numbers::W, SCR_W, 0.0) { numbers::draw(p, number, x, shelf.base_y() + CARD_DY + NUMBER_DY); }
+    }
 }
 
 /// The title's logo (or name), its facts, and two lines of what it is about, standing on [`TEXT_FOOT`].

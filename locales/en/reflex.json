@@ -93,11 +93,6 @@
     "description": "Reflex: two Home rows, what is in progress: TV shows, and films.",
     "translate": false
   },
-  "reflex.home.next": {
-    "value": "Your next episodes",
-    "description": "Reflex: a Home row, the next episode of each show in progress.",
-    "translate": false
-  },
   "reflex.home.of_shows": {
     "value": "TV shows",
     "description": "Reflex: the quiet word after a Continue watching heading: the row of shows.",

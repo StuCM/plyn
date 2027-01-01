@@ -202,3 +202,138 @@ fn a_page_at_rest_lets_the_frames_stop() {
         assert_eq!(asked, 0, "row {row}");
     }
 }
+
+struct Ours;
+impl Ours {
+    fn on() -> Self { plx_appkit::own_layout::show(true); plx_data::one_title::show(true); Self }
+}
+impl Drop for Ours {
+    fn drop(&mut self) { plx_appkit::own_layout::show(false); plx_data::one_title::show(false); plx_data::plex_lists::show_for_test(Vec::new(), Default::default()); }
+}
+
+fn card(kind: i32, n: usize, resume: bool) -> plx_data::pms::PmsMovie {
+    plx_data::pms::PmsMovie { sid: plx_plex::plex::ServerId::from_raw(0), rk: format!("{kind}-{n}"), title: format!("Title {n}"), kind, thumb: "/show/poster".into(), still: "/episode/still".into(),
+        show_rk: if kind == 3 { format!("s{n}") } else { String::new() }, show_title: "Show".into(), dur_ns: 100_000_000_000, resume_ms: if resume { 50_000 } else { 0 }, ..Default::default() }
+}
+
+/// Home with the deck's `episodes` and `films`, a Top 10 of ten shows, and one list under it.
+fn own(episodes: usize, films: usize) -> Rig {
+    let list = |id: &'static str, n: usize| plx_data::plex_lists::ListRow { id, title: id.into(), items: (0..n).map(|i| Arc::new(card(1, i, false))).collect() };
+    plx_data::plex_lists::show_for_test(vec![list("reflex.top.shows", 10), list("reflex.trending.shows", 6)], Default::default());
+    let mut state = plx_data::pms::PmsState::default();
+    let adapter = Arc::new(plx_data::pms::PmsAdapter::default());
+    let deck = (0..episodes).map(|n| card(3, n, n == 0)).chain((0..films).map(|n| card(0, n, true))).collect();
+    plx_data::pms::own_rows::seed_deck_for_test(&mut state, &adapter, deck);
+    let mut rig = Rig { snap: plx_data::pms::hubs_snapshot(&state), page: OwnHomeScreen::new(ENTRY, InstanceId(9)), focus: None, ms: 0 };
+    rig.step(ScreenEvent::Mount);
+    rig
+}
+
+fn title_of(rig: &Rig, row: usize) -> (String, String) {
+    let hub = rig.page.page.hub(rig.snap.view(), row).unwrap();
+    (hub.title.into(), hub.source.into())
+}
+
+#[test]
+fn both_continue_watching_rows_show_together_and_every_other_row_alone() {
+    let _guard = plx_base::testlock::serial();
+    let _ours = Ours::on();
+    let mut rig = own(3, 2);
+    assert_eq!([title_of(&rig, 0).1, title_of(&rig, 1).1], ["TV shows", "Films"]);
+    for row in [0, 1, 2, 3, 1, 0] {
+        rig.focus(row, 0, By::Dir);
+        rig.ticks(240);
+        let grid = &rig.page.page.grid;
+        let (top, next) = (grid.base_y(row) + CARD_DY, grid.base_y(row + 1));
+        assert!((grid.base_y(row) - if row == 0 { PAIR_LINE } else { ROW_LINE }).abs() < 0.5);
+        assert!(heading_y(grid.base_y(row), 40.0) > TEXT_FOOT - 30.0 && top + CARD_H < SCR_H);
+        if row == 3 { continue; }
+        let tiles = SCR_H - next - CARD_DY;
+        if row == 0 { assert!((90.0..=100.0).contains(&tiles), "{tiles}: the tops of the films"); }
+        else { assert!(tiles < 0.0 && heading_y(next, 0.0) + 28.0 < SCR_H, "{tiles}: a heading and no tile"); }
+        for above in 0..row { assert_eq!(rig.page.row_alpha(above), 0.0); }
+    }
+}
+
+#[test]
+fn one_continue_watching_row_is_first_and_rests_where_any_row_does() {
+    let _guard = plx_base::testlock::serial();
+    let _ours = Ours::on();
+    for (episodes, films, of) in [(3, 0, "TV shows"), (0, 2, "Films")] {
+        let mut rig = own(episodes, films);
+        assert_eq!(title_of(&rig, 0), ("Continue watching".into(), of.into()));
+        rig.focus(0, 0, By::Dir);
+        rig.ticks(240);
+        assert!((rig.page.page.grid.base_y(0) - ROW_LINE).abs() < 0.5, "{of}");
+    }
+}
+
+#[test]
+fn our_tiles_are_posters_with_a_bar_where_there_is_one_to_show_and_no_words() {
+    let _guard = plx_base::testlock::serial();
+    let _ours = Ours::on();
+    let rig = own(2, 1);
+    let cx = cx(&rig.snap, None, 0);
+    for row in 0..4 {
+        let cards = rig.page.page.cards(rig.snap.view(), row);
+        let label = CardSource::<TestHost>::label(&cards, 0);
+        assert!(matches!(CardSource::<TestHost>::art(&cards, 0), Art::Poster(Some(_))) && label.title.is_none() && label.caption.is_none(), "row {row}");
+        assert_eq!((rig.page.page.row_style(row).w, rig.page.page.row_style(row).h), (CARD_W, CARD_H));
+    }
+    let bar = |row, i| CardSource::<TestHost>::progress(&rig.page.page.cards(rig.snap.view(), row), i);
+    assert_eq!((bar(0, 0), bar(0, 1), bar(1, 0)), (Some(0.5), None, Some(0.5)), "an episode not begun has none");
+    plx_ui::a11y::conform::<TestHost, _>(&rig.page, &cx);
+}
+
+/// What is aimed at is where it is drawn, to the tenth; and nothing of a tile is under the next number.
+#[test]
+fn a_top_ten_leaves_room_for_its_numbers_and_reaches_the_tenth() {
+    let _guard = plx_base::testlock::serial();
+    let _ours = Ours::on();
+    let mut rig = own(1, 1);
+    for col in 0..10 {
+        rig.focus(2, col, By::Dir);
+        rig.ticks(200);
+        let cx = cx(&rig.snap, rig.focus, rig.ms);
+        let elem = rig.focus.unwrap().elem;
+        let placed = Focusable::<TestHost>::place(&rig.page, &elem, &cx, At::Drawn).unwrap().rect;
+        let shelf = &rig.page.page.grid.shelves[2];
+        let tile = card_x(&NUMBERED, col, shelf.scroll());
+        assert!((placed.x + placed.w / 2.0 - tile - CARD_W / 2.0).abs() < 1.0, "{placed:?} {tile}");
+        let number = tile + plx_ui::reflex::numbers::before_tile(col + 1);
+        assert!(number >= 0.0 && tile + CARD_W <= SCR_W - MARGIN_X + 1.0, "number {} is whole on screen", col + 1);
+        assert!(number > tile - NUMBERED.gap, "clear of the tile before");
+    }
+}
+
+/// Every row's title has a logo to ask for: an episode's is its show's.
+#[test]
+fn every_rows_title_names_a_logo() {
+    let _guard = plx_base::testlock::serial();
+    let _ours = Ours::on();
+    let rig = own(1, 1);
+    let of = |row: usize| hero_logo_source(&rig.page.page.hub(rig.snap.view(), row).unwrap().items[0]);
+    assert!(format!("{:?}", of(0)).contains("s0") && format!("{:?}", of(1)).contains("0-0") && format!("{:?}", of(2)).contains("1-0"));
+}
+
+#[test]
+fn either_half_of_the_deck_asks_for_more_of_the_deck() {
+    let _guard = plx_base::testlock::serial();
+    let _ours = Ours::on();
+    let rig = own(1, 1);
+    for row in [0, 1] {
+        let hub = rig.page.page.hub(rig.snap.view(), row).unwrap();
+        assert!(matches!(hub_page_cmd(&hub, |sid, id, key| HubsCmd::CancelPage { sid, id, key }), Some(HubsCmd::CancelPage { id, .. }) if id == "home.continue"), "row {row}");
+    }
+}
+
+#[test]
+fn the_wheel_goes_a_row_at_a_time() {
+    let _guard = plx_base::testlock::serial();
+    let _ours = Ours::on();
+    let mut rig = own(1, 1);
+    rig.focus(0, 0, By::Dir);
+    rig.ticks(200);
+    for row in [1, 2, 3, 4, 4] { rig.page.wheel(-1.0); assert_eq!(rig.page.page.grid.scroll_target, rig.page.scroll_of(row)); }
+    for row in [3, 2, 1, 0, 0] { rig.page.wheel(1.0); assert_eq!(rig.page.page.grid.scroll_target, rig.page.scroll_of(row)); }
+}
