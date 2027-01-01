@@ -3,6 +3,8 @@
 //! and in `plx_screens::registry::reflex`, so a page is added without another upstream edit.
 use crate::dispatch::STRIP_BASE;
 
+pub mod numbers;
+
 /// Append only: a page's place is its strip key, its screen id and its recorded tag.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum OwnTab {
