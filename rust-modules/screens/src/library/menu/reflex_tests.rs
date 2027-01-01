@@ -1,5 +1,5 @@
 use super::super::*;
-use super::{draft, ALL};
+use super::{draft, EVERY};
 use plx_data::browse::reflex;
 use plx_data::browse::SecKind;
 use plx_plex::plex::{ClientKey, ServerId};
@@ -45,16 +45,16 @@ fn all_libraries_leads_the_menu_and_carries_the_tick_until_one_is_picked() {
     assert!(draft(LibraryMenuKind::Type, &arg, directory.view()).is_none(), "the other menus are upstream's");
 
     let (all, selected) = rows(draft(LibraryMenuKind::Sources, &arg, directory.view()).expect("offered"));
-    assert!(all[0].0 == ALL && matches!(all[0].1, Action::All) && all[0].2);
+    assert!(all[0].0 == EVERY && matches!(all[0].1, Action::All) && all[0].2);
     assert_eq!(all.iter().filter(|row| row.2).count(), 1, "one tick");
-    assert_eq!(selected.as_deref(), Some(ALL));
+    assert_eq!(selected.as_deref(), Some(EVERY));
 
     let target = super::pick(directory.view(), false).expect("a library is on view");
     assert_eq!((target.sid, target.section), films[0]);
     let (one, selected) = rows(draft(LibraryMenuKind::Sources, &arg, directory.view()).expect("still offered"));
     assert!(matches!(one[0].1, Action::All) && !one[0].2);
     assert_eq!(one.iter().filter(|row| row.2).count(), 1, "the library picked has the tick");
-    assert_ne!(selected.as_deref(), Some(ALL));
+    assert_ne!(selected.as_deref(), Some(EVERY));
 
     super::pick(directory.view(), true);
     assert!(reflex::planned(films[1].0, films[1].1), "and all of them again");

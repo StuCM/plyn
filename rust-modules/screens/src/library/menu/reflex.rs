@@ -2,7 +2,7 @@
 use super::*;
 use plx_data::browse::reflex;
 
-const ALL: &str = "all-libraries";
+const EVERY: &str = "all-libraries";
 
 /// The library being browsed, and its server.
 fn current<'a>(directory: DirectoryView<'a>) -> Option<&'a plx_data::browse::view::SectionView> {
@@ -18,10 +18,10 @@ pub(super) fn draft(kind: LibraryMenuKind, arg: &LibraryMenuArg, directory: Dire
     if together { sections[at].row.current = false; }
     let groups: Vec<SrcGroup> = directory.sources().iter().map(|(_, group)| group.clone()).collect();
     let mut draft = source_draft(directory.epoch().unwrap_or(0), at, &groups, &sections, &arg.folded, directory.refreshing());
-    let all = choice(MenuSection::new(""), ALL.into(), Action::All,
+    let all = choice(MenuSection::new(""), EVERY.into(), Action::All,
         Row::new(plx_os::i18n::msg::reflex_library_all()).checked(together));
     draft.form = MenuForm::new().section(all).then(draft.form);
-    if together { draft.selected = Some(ALL.into()); }
+    if together { draft.selected = Some(EVERY.into()); }
     draft.stamp.extend([13, u8::from(together)]);
     Some(draft)
 }
