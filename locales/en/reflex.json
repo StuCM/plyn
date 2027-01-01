@@ -90,7 +90,7 @@
   },
   "reflex.home.continue": {
     "value": "Continue watching",
-    "description": "Reflex: a Home row, the films in progress.",
+    "description": "Reflex: two Home rows, what is in progress: TV shows, and films.",
     "translate": false
   },
   "reflex.home.next": {
@@ -98,8 +98,28 @@
     "description": "Reflex: a Home row, the next episode of each show in progress.",
     "translate": false
   },
+  "reflex.home.of_shows": {
+    "value": "TV shows",
+    "description": "Reflex: the quiet word after a Continue watching heading: the row of shows.",
+    "translate": false
+  },
+  "reflex.home.of_films": {
+    "value": "Films",
+    "description": "Reflex: the quiet word after a Continue watching heading: the row of films.",
+    "translate": false
+  },
+  "reflex.home.top_shows": {
+    "value": "Top 10 shows today",
+    "description": "Reflex: a Home row, the ten most popular shows that the servers hold.",
+    "translate": false
+  },
+  "reflex.home.top_films": {
+    "value": "Top 10 films today",
+    "description": "Reflex: a Home row, the ten most popular films that the servers hold.",
+    "translate": false
+  },
   "reflex.home.trending": {
-    "value": "Trending this week",
+    "value": "Trending films",
     "description": "Reflex: a Home row, films on Plex's Trending lists that the servers hold.",
     "translate": false
   },

@@ -12,6 +12,8 @@ use super::watchlist::{WatchRequest, WatchTransport, WatchlistError};
 use super::Client;
 use serde_json::Value;
 
+pub mod tmdb;
+
 /// More lists than a page has ever needed; what is past it is left out.
 const MOST_LISTS: usize = 24;
 /// Lists named without their titles, each asked for on its own: at most this many a read.

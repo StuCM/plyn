@@ -3,18 +3,22 @@
 //!
 //! Plex is asked for the lists. Each server is then asked, by id, for its own cards of the first
 //! [`LOOKED_UP`] titles of each list: at most [`MOST_TITLES`] in all, forty to a request, never a library.
+//! The two Top 10 rows are TMDB's lists where the build has a key for it (`charts`), else Plex's own.
 //! Home reads the outcome through [`rows`] and shows it when there is one; nothing waits for it.
 use crate::pms::PmsMovie;
 use crate::watchlist::{decode_hex, WatchlistAuth};
 use plx_os::i18n::msg;
 use plx_plex::plex::account::AccountClient;
-use plx_plex::plex::reflex::{PlexList, PlexLists, Sort, Trouble};
+use plx_plex::plex::reflex::{tmdb, PlexList, PlexLists, Sort, Trouble};
 use plx_plex::plex::{Client, ClientKey, Metadata, ServerId};
+use charts::{Charts, Ports};
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
+
+mod charts;
 
 pub const LOOKED_UP: usize = 20;
 pub const MOST_TITLES: usize = 160;
@@ -29,6 +33,9 @@ const SETTLE_MS: u32 = 3000;
 
 /// A film or a show by Plex's id for it: `kind` is the card's own (0 film, 1 show).
 type Title = (i32, [u8; 12]);
+
+/// What the ids of Home's Top 10 rows begin with.
+pub const TOP: &str = "reflex.top.";
 
 fn title(guid: &str) -> Option<Title> {
     let (kind, hex) = guid.strip_prefix("plex://")?.split_once('/')?;
@@ -59,6 +66,8 @@ struct Saved {
     at: i64,
     lists: PlexLists,
     held: Vec<Held>,
+    #[serde(default)]
+    charts: Charts,
 }
 
 /// How long lists stand: a day, unless a page did not come and Home has no list for it.
@@ -87,8 +96,9 @@ pub fn forget() {
 
 enum Work {
     Load,
-    /// `saved`: today's lists, when only some servers are still to be asked about them.
-    Read { auth: WatchlistAuth, saved: Option<Saved>, servers: Vec<Server> },
+    /// `saved`: today's lists, when only some servers are still to be asked about them. `last`: the charts
+    /// before, whose titles need no looking up again.
+    Read { auth: WatchlistAuth, saved: Option<Saved>, last: Charts, servers: Vec<Server> },
 }
 
 /// One piece of work for a worker; it always answers.
@@ -113,9 +123,11 @@ impl Job {
     fn answer(&self) -> Mail {
         match &self.work {
             Work::Load => Mail::Loaded(std::fs::read(&self.file).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok())),
-            Work::Read { auth, saved, servers } => {
+            Work::Read { auth, saved, last, servers } => {
                 let account = AccountClient::new(&auth.client_id, Some(&auth.credential));
-                let mail = ask(auth, saved.clone(), servers, || plx_plex::plex::reflex::read(&mut account.watchlist_transport()),
+                let ports = Ports { popular: &|kind| tmdb::has_key().then(|| tmdb::popular(kind)),
+                    find: &|name| account.catalog_search(name, charts::HITS, &mut account.watchlist_transport()).ok() };
+                let mail = ask(auth, saved.clone(), last, &ports, servers, || plx_plex::plex::reflex::read(&mut account.watchlist_transport()),
                     |server, guids| (ClientKey::of(server.client) == server.at).then(|| server.client.cards_of(guids)).flatten());
                 if let Mail::Read(saved) = &mail { self.save(saved); }
                 mail
@@ -135,32 +147,53 @@ fn unix() -> i64 {
     plx_base::clock::wall_now().duration_since(std::time::UNIX_EPOCH).map_or(0, |since| since.as_secs() as i64)
 }
 
-fn ask(auth: &WatchlistAuth, saved: Option<Saved>, servers: &[Server], lists: impl FnOnce() -> PlexLists,
+fn ask(auth: &WatchlistAuth, saved: Option<Saved>, last: &Charts, ports: &Ports<'_>, servers: &[Server], lists: impl FnOnce() -> PlexLists,
     cards: impl Fn(&Server, &[String]) -> Option<Vec<Metadata>>) -> Mail {
+    let today = saved.is_some();
     let mut saved = match saved {
         Some(saved) => saved,
         None => {
             let lists = lists();
             if let (true, Some(why)) = (lists.lists.is_empty(), lists.trouble.first()) { return Mail::Failed(*why); }
-            Saved { who: who(auth), at: unix(), lists, held: Vec::new() }
+            Saved { who: who(auth), at: unix(), lists, held: Vec::new(), charts: Charts::read(last, ports) }
         }
     };
-    let wanted = wanted(&saved.lists);
+    let wanted = wanted(&saved);
     for server in servers {
         let Some(found) = cards(server, &wanted) else { continue };
-        let asked: Vec<Title> = wanted.iter().filter_map(|guid| title(guid)).collect();
-        let cards = found.iter().filter_map(|m| crate::pms::shelf_card(m, server.sid))
-            .filter(|m| m.guid.is_some_and(|guid| asked.contains(&(m.kind, guid)))).collect();
         saved.held.retain(|held| held.machine != server.machine);
-        saved.held.push(Held { machine: server.machine.clone(), cards });
+        saved.held.push(Held { machine: server.machine.clone(), cards: asked_for(&wanted, &found, server) });
     }
+    if !today { look_further(&mut saved, ports, servers, cards); }
     Mail::Read(saved)
 }
 
+/// A server's cards for the titles it was asked for, and no others.
+fn asked_for(wanted: &[String], found: &[Metadata], server: &Server) -> Vec<PmsMovie> {
+    let asked: Vec<Title> = wanted.iter().filter_map(|guid| title(guid)).collect();
+    found.iter().filter_map(|m| crate::pms::shelf_card(m, server.sid))
+        .filter(|m| m.guid.is_some_and(|guid| asked.contains(&(m.kind, guid)))).collect()
+}
+
+/// A chart whose first titles gave fewer than ten of ours: look up the rest of it, and ask for those.
+fn look_further(saved: &mut Saved, ports: &Ports<'_>, servers: &[Server], cards: impl Fn(&Server, &[String]) -> Option<Vec<Metadata>>) {
+    let short = |chart: &[charts::Entry]| ours(saved, servers, chart.iter().filter_map(|entry| entry.guid.as_ref())).len() < 10;
+    let (shows, films) = (short(&saved.charts.shows), short(&saved.charts.films));
+    let more = saved.charts.further(shows, films, ports);
+    if more.is_empty() { return; }
+    for server in servers {
+        let Some(held) = saved.held.iter_mut().find(|held| held.machine == server.machine) else { continue };
+        if let Some(found) = cards(server, &more) { held.cards.extend(asked_for(&more, &found, server)); }
+    }
+}
+
 /// The titles to ask a server for, those of Home's rows first.
-fn wanted(lists: &PlexLists) -> Vec<String> {
-    let (home, others): (Vec<_>, Vec<_>) = lists.lists.iter().partition(|list| part(list).is_some());
+fn wanted(saved: &Saved) -> Vec<String> {
+    let (home, others): (Vec<_>, Vec<_>) = saved.lists.lists.iter().partition(|list| part(list).is_some());
     let mut out: Vec<String> = Vec::new();
+    for guid in saved.charts.guids() {
+        if !out.contains(guid) { out.push(guid.clone()); }
+    }
     for guid in home.into_iter().chain(others).flat_map(|list| list.titles.iter().take(LOOKED_UP)) {
         if out.len() < MOST_TITLES && !out.contains(guid) { out.push(guid.clone()); }
     }
@@ -238,29 +271,42 @@ fn copy(saved: &Saved, servers: &[Server], wanted: Title) -> Option<Arc<PmsMovie
     })
 }
 
+/// Our copies of `titles`, in their order, a title once.
+fn ours<'a>(saved: &Saved, servers: &[Server], titles: impl Iterator<Item = &'a String>) -> Vec<Arc<PmsMovie>> {
+    let mut seen = Vec::new();
+    titles.filter_map(|guid| title(guid)).filter(|t| !seen.contains(t) && { seen.push(*t); true })
+        .filter_map(|t| copy(saved, servers, t)).collect()
+}
+
+const SHOW: &str = "plex://show/";
+const FILM: &str = "plex://movie/";
+
 fn home_rows(saved: &Saved, servers: &[Server]) -> Vec<ListRow> {
     let of = |wanted: Part| saved.lists.lists.iter().filter(move |list| part(list) == Some(wanted));
-    let cards = |titles: Vec<&String>| -> Vec<Arc<PmsMovie>> {
-        let mut seen = Vec::new();
-        titles.into_iter().filter_map(|guid| title(guid)).filter(|t| !seen.contains(t) && { seen.push(*t); true })
-            .filter_map(|t| copy(saved, servers, t)).collect()
-    };
     let mut rows = Vec::new();
-    // Plex's own title says of what, and of when, it is the top ten
-    for (id, list) in ["reflex.top", "reflex.top.2"].into_iter().zip(of(Part::Top)) {
-        rows.push(ListRow { id, title: list.title.clone(), items: cards(list.titles.iter().take(10).collect()) });
+    for (id, form, title, chart) in [("reflex.top.shows", SHOW, msg::reflex_home_top_shows(), &saved.charts.shows),
+        ("reflex.top.films", FILM, msg::reflex_home_top_films(), &saved.charts.films)] {
+        let (title, mut items) = if chart.is_empty() {
+            // Plex's own title says of what, and of when, it is the top ten
+            let Some(list) = of(Part::Top).find(|list| list.titles.iter().any(|guid| guid.starts_with(form))) else { continue };
+            (list.title.clone(), ours(saved, servers, list.titles.iter().filter(|guid| guid.starts_with(form))))
+        } else {
+            (title.into(), ours(saved, servers, chart.iter().filter_map(|entry| entry.guid.as_ref())))
+        };
+        items.truncate(10);
+        rows.push(ListRow { id, title, items });
     }
-    for (id, form, title) in [("reflex.trending", "plex://movie/", msg::reflex_home_trending()),
-        ("reflex.trending.shows", "plex://show/", msg::reflex_home_trending_shows())] {
-        let titles = of(Part::Trending).flat_map(|list| list.titles.iter().take(LOOKED_UP)).filter(|guid| guid.starts_with(form)).collect();
-        rows.push(ListRow { id, title: title.into(), items: cards(titles) });
+    for (id, form, title) in [("reflex.trending.shows", SHOW, msg::reflex_home_trending_shows()),
+        ("reflex.trending.films", FILM, msg::reflex_home_trending())] {
+        let titles = of(Part::Trending).flat_map(|list| list.titles.iter().take(LOOKED_UP)).filter(|guid| guid.starts_with(form));
+        rows.push(ListRow { id, title: title.into(), items: ours(saved, servers, titles) });
     }
     rows.retain(|row| !row.items.is_empty() && !row.title.is_empty());
     rows
 }
 
 fn tell(saved: &Saved, servers: &[Server]) -> Report {
-    let asked = wanted(&saved.lists);
+    let asked = wanted(saved);
     let lists = saved.lists.lists.iter().map(|list| {
         let looked: Vec<Title> = list.titles.iter().take(LOOKED_UP).filter(|guid| asked.contains(guid)).filter_map(|guid| title(guid)).collect();
         Told { title: if list.title.is_empty() { list.id.clone() } else { list.title.clone() }, sort: list.sort, came: list.came,
@@ -328,7 +374,7 @@ impl Lists {
         let long_ago = |at: u32| now.wrapping_sub(at) >= RETRY_MS;
         let work = if !self.loaded { Work::Load } else {
             if now.wrapping_sub(since) < SETTLE_MS || servers.is_empty() { return None; }
-            let today = self.saved.as_ref().filter(|saved| (0..keeps(&saved.lists)).contains(&(unix() - saved.at))).cloned();
+            let today = self.saved.as_ref().filter(|saved| (0..if saved.charts.missed { HOUR } else { keeps(&saved.lists) }).contains(&(unix() - saved.at))).cloned();
             let mut to_ask = servers;
             if let Some(saved) = &today {
                 to_ask.retain(|s| !saved.held.iter().any(|held| held.machine == s.machine)
@@ -340,7 +386,8 @@ impl Lists {
             }
             self.tried.retain(|(machine, _)| to_ask.iter().all(|s| s.machine != *machine));
             self.tried.extend(to_ask.iter().map(|s| (s.machine.clone(), now)));
-            Work::Read { auth, saved: today, servers: to_ask }
+            let last = self.saved.as_ref().map(|saved| saved.charts.clone()).unwrap_or_default();
+            Work::Read { auth, saved: today, last, servers: to_ask }
         };
         self.out = true;
         Some(Job { work, file: file(), mail: Arc::clone(&self.mail), erased: self.erased })

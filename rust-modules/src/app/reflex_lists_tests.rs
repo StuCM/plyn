@@ -30,14 +30,14 @@ fn rows_that_land_under_the_reader_leave_focus_on_its_title() {
     for _ in 0..4 { w.press(Key::Down); w.settle(60); }
     let (Some((row, column)), title) = w.home_card() else { panic!("a tile") };
     assert_eq!(title.as_deref(), Some("reflex.trending.shows-1"));
-    land(&mut w, &["reflex.top", "reflex.trending", "reflex.trending.shows"]);
+    land(&mut w, &["reflex.top.films", "reflex.trending.films", "reflex.trending.shows"]);
     assert_eq!(w.home_card(), (Some((row + 2, column)), title), "the same title, two rows further down");
-    for above in ["reflex.trending-1", "reflex.top-1"] {
+    for above in ["reflex.trending.films-1", "reflex.top.films-1"] {
         w.press(Key::Up);
         w.settle(60);
         assert_eq!(w.home_card().1.as_deref(), Some(above));
     }
     // its row goes from under it: focus is on a title that is there
-    land(&mut w, &["reflex.trending"]);
-    assert_eq!(w.home_card().1.as_deref(), Some("reflex.trending-1"));
+    land(&mut w, &["reflex.trending.films"]);
+    assert_eq!(w.home_card().1.as_deref(), Some("reflex.trending.films-1"));
 }

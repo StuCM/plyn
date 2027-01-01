@@ -53,6 +53,8 @@ jobs:
       - name: Build + package
         env:
           WEBOS_SDK: ${{ steps.ndk.outputs.sdk-dir }}
+          # for Home's two Top 10 rows; without it a build has Plex's own list, if any
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}
         run: |
           set -euo pipefail
           make -j"$(nproc)"
